@@ -72,10 +72,13 @@ const routeMap = new Map([
   ['tags.index', 'tags/index'],
   ['reports.recharges.untagged', 'recharges/index'],
   ['reports.recharges.open', 'recharges/index'],
+  ['reports.auditor', 'recharges/index'],
+  ['reports.auditor.sync', 'recharges/index'],
   ['transaction-templates.index', 'transaction-templates/index'],
   ['user.settings', 'user/settings'],
   ['user.ai-settings', 'user/settings'],
   ['user.investment-provider-settings', 'user/settings'],
+  ['user.auditor-settings', 'user/settings'],
   ['user.maintenance', 'user/maintenance'],
 ]);
 

@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountEntityController;
 use App\Http\Controllers\AccountGroupController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\AiHintController;
+use App\Http\Controllers\AuditorController;
 use App\Http\Controllers\CategoryLearningController;
 use App\Http\Controllers\CurrencyController;
 use App\Http\Controllers\CurrencyRateController;
@@ -138,6 +139,17 @@ Route::get('/reports/recharges/open', [RechargeController::class, 'openTags'])
     ->name('reports.recharges.open');
 Route::post('/reports/recharges/deactivate-settled', [RechargeController::class, 'deactivateSettled'])
     ->name('reports.recharges.deactivate-settled');
+Route::get('/reports/auditor', [AuditorController::class, 'index'])->name('reports.auditor');
+Route::get('/reports/auditor/sync', [AuditorController::class, 'syncPreview'])->name('reports.auditor.sync');
+Route::post('/reports/auditor/sync', [AuditorController::class, 'syncApply'])->name('reports.auditor.sync.apply');
+Route::post('/reports/auditor/sync/prepare', [AuditorController::class, 'syncPrepare'])
+    ->name('reports.auditor.sync.prepare');
+Route::post('/reports/auditor/checkpoints', [AuditorController::class, 'storeCheckpoint'])
+    ->name('reports.auditor.checkpoints.store');
+Route::post('/reports/auditor/links', [AuditorController::class, 'storeLink'])
+    ->name('reports.auditor.links.store');
+Route::delete('/reports/auditor/links/{link}', [AuditorController::class, 'destroyLink'])
+    ->name('reports.auditor.links.destroy');
 
 /**
  * Miscellanous routes
@@ -162,6 +174,7 @@ Route::get('/user/settings', [UserController::class, 'settings'])->name('user.se
 Route::get('/user/ai-settings', [UserController::class, 'aiSettings'])->name('user.ai-settings');
 Route::get('/user/investment-provider-settings', [UserController::class, 'investmentProviderSettings'])
     ->name('user.investment-provider-settings');
+Route::get('/user/auditor-settings', [UserController::class, 'auditorSettings'])->name('user.auditor-settings');
 Route::get('/user/maintenance', [UserController::class, 'maintenance'])->name('user.maintenance');
 
 /*******************

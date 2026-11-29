@@ -67,6 +67,17 @@ class UserController extends Controller
         return view('user.ai-settings');
     }
 
+    public function auditorSettings(): View
+    {
+        /**
+         * @get("/user/auditor-settings")
+         * @name("user.auditor-settings")
+         * @middlewares("web", "auth", "verified")
+         */
+
+        return view('user.auditor-settings');
+    }
+
     public function investmentProviderSettings(): View
     {
         /**

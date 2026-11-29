@@ -67,6 +67,7 @@ The read-only `GET /api/v1/reports/portfolio-valuation` endpoint follows the `re
 |---|---|
 | `AiProviderConfigApiController` | Holds AI provider API keys |
 | `AiUserSettingsApiController` | Account-level AI preferences |
+| `AuditorSettingsApiController` | Holds the user's Paperless NGX API token (local `local/auditor` branch) |
 | `GoogleDriveConfigApiController` | Holds Google OAuth credentials |
 | `InvestmentProviderConfigApiController` | Holds investment-price-provider API keys |
 | `UserApiController` | `changePassword`, `updateSettings`, `getPreference`, `setPreference` — account credentials/config, not financial data |

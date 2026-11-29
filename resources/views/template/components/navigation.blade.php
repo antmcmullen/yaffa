@@ -97,6 +97,13 @@
                 text="{{ __('Open recharge tags') }}"
             />
             @endif
+            @if (auth()->check() && app(\App\Services\Auditor\AuditorService::class)->clientFor(auth()->user()))
+            <x-nav-link
+                href="{{ route('reports.auditor') }}"
+                iconClasses="fa-solid fa-clipboard-check"
+                text="{{ __('Auditor') }}"
+            />
+            @endif
             <x-nav-link
                 href="{{ route('reports.portfolio-valuation') }}"
                 iconClasses="fa-solid fa-chart-pie"

@@ -268,6 +268,15 @@ Breadcrumbs::for('reports.recharges.open', function (BreadcrumbTrail $trail) {
     $trail->push(__('Reports'));
     $trail->push(__('Open recharge tags'), route('reports.recharges.open'));
 });
+Breadcrumbs::for('reports.auditor', function (BreadcrumbTrail $trail) {
+    $trail->parent('home');
+    $trail->push(__('Reports'));
+    $trail->push(__('Auditor'), route('reports.auditor'));
+});
+Breadcrumbs::for('reports.auditor.sync', function (BreadcrumbTrail $trail) {
+    $trail->parent('reports.auditor');
+    $trail->push(__('Sync to Paperless'), route('reports.auditor.sync'));
+});
 Breadcrumbs::for('reports.investment_timeline', function (BreadcrumbTrail $trail) {
     $trail->parent('home');
     $trail->push(__('Investments'), route('investments.index'));
@@ -318,6 +327,11 @@ Breadcrumbs::for('user.investment-provider-settings', function (BreadcrumbTrail 
     $trail->parent('home');
     $trail->push(__('User'));
     $trail->push(__('Investment provider settings'), route('user.investment-provider-settings'));
+});
+Breadcrumbs::for('user.auditor-settings', function (BreadcrumbTrail $trail) {
+    $trail->parent('home');
+    $trail->push(__('User'));
+    $trail->push(__('Auditor settings'), route('user.auditor-settings'));
 });
 Breadcrumbs::for('user.maintenance', function (BreadcrumbTrail $trail) {
     $trail->parent('home');
