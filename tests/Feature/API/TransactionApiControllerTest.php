@@ -4,7 +4,6 @@ namespace Tests\Feature\API;
 
 use App\Enums\TransactionType as TransactionTypeEnum;
 use App\Models\Account;
-
 use App\Models\Transaction;
 use App\Models\TransactionSchedule;
 use App\Models\User;
@@ -49,7 +48,6 @@ class TransactionApiControllerTest extends TestCase
 
         $response = $this->getJson(route('api.v1.transactions.show', $transaction));
         $this->assertUserNotAuthorized($response);
-
 
         $response = $this->patchJson(route('api.v1.transactions.reconcile', $transaction), ['reconciled' => true]);
         $this->assertUserNotAuthorized($response);
@@ -2676,5 +2674,4 @@ class TransactionApiControllerTest extends TestCase
             }
         }
     }
-
 }
