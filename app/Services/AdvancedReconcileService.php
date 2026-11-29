@@ -16,6 +16,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use stdClass;
 
 class AdvancedReconcileService
 {
@@ -351,7 +352,7 @@ class AdvancedReconcileService
     }
 
     /**
-     * @return Collection<int, object>
+     * @return Collection<int, stdClass>
      */
     private function quantitiesAt(AccountEntity $accountEntity, Carbon $date): Collection
     {
@@ -376,7 +377,7 @@ class AdvancedReconcileService
     }
 
     /**
-     * @return Collection<int, object>
+     * @return Collection<int, stdClass>
      */
     private function periodInvestmentQuantityChanges(AccountEntity $accountEntity, Carbon $dateFrom, Carbon $dateTo): Collection
     {

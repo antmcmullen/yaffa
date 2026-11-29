@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AccountBalanceCheckpointRequest;
 use App\Http\Requests\AccountSummaryRequest;
 use App\Http\Requests\AdvancedReconcileDashboardRequest;
+use App\Models\Account;
 use App\Models\AccountEntity;
 use App\Services\AdvancedReconcileService;
 use Carbon\Carbon;
@@ -96,7 +97,7 @@ class AccountBalanceCheckpointApiController extends Controller
             'account' => [
                 'id' => $accountEntity->id,
                 'name' => $accountEntity->name,
-                'currency' => $accountEntity->config?->currency,
+                'currency' => $accountEntity->config instanceof Account ? $accountEntity->config->currency : null,
             ],
             'months' => $months->mapWithKeys(fn (Carbon $month): array => [
                 $month->format('Y-m') => $this->advancedReconcileService->dashboard($accountEntity, $month, $checkpointType),
