@@ -201,6 +201,43 @@ it('submits an add shares transaction form', function () {
     $this->waitUntil($page, INVESTMENT_FORM_SAVED);
 })->group('critical');
 
+// The "Calc price" button asks for the cash flow with window.prompt(), stubbed here
+it('calculates the price of a buy from its cash flow', function () {
+    $page = visit(route('transaction.create', ['type' => 'investment']));
+    investmentStandaloneReady($page);
+
+    $this->chooseTomSelectOption($page, 'account', INVESTMENT_ACCOUNT_USD, INVESTMENT_ACCOUNT_USD);
+    $this->chooseTomSelectOption($page, 'investment', INVESTMENT_USD, INVESTMENT_USD_OPTION);
+    $page->select('#transaction_type', 'buy')
+        ->type('#transaction_quantity', '10')
+        ->type('#transaction_commission', '30')
+        ->type('#transaction_tax', '40')
+        ->assertVisible('#calc_price_button')
+        ->script("() => { window.prompt = () => '-270'; }");
+
+    // -270 = -(10 × price + 30 + 40)
+    $page->click('#calc_price_button');
+    $this->waitUntil($page, "Number(document.querySelector('#transaction_price').value) === 20");
+})->group('critical');
+
+it('calculates the price of a sell with a zero cash flow', function () {
+    $page = visit(route('transaction.create', ['type' => 'investment']));
+    investmentStandaloneReady($page);
+
+    $this->chooseTomSelectOption($page, 'account', INVESTMENT_ACCOUNT_USD, INVESTMENT_ACCOUNT_USD);
+    $this->chooseTomSelectOption($page, 'investment', INVESTMENT_USD, INVESTMENT_USD_OPTION);
+    $page->select('#transaction_type', 'sell')
+        ->type('#transaction_quantity', '0.004')
+        ->type('#transaction_commission', '0.21')
+        ->type('#transaction_tax', '0')
+        ->assertVisible('#calc_price_button')
+        ->script("() => { window.prompt = () => '0'; }");
+
+    // 0 = 0.004 × price - 0.21 - 0
+    $page->click('#calc_price_button');
+    $this->waitUntil($page, "Number(document.querySelector('#transaction_price').value) === 52.5");
+})->group('critical');
+
 it('changes the transaction type without confirmation when no field would be lost', function () {
     $page = visit(route('transaction.create', ['type' => 'investment']));
     investmentStandaloneReady($page);
