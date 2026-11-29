@@ -63,8 +63,8 @@ class TransactionShowInvestmentStandaloneTest extends DuskTestCase
                 ->assertSeeIn('@label-investment-name', 'Test investment USD')
                 // Account is 'Investment account USD'
                 ->assertSeeIn('@label-account-name', 'Investment account USD')
-                // Quantity is rounded to 4 decimal places
-                ->assertSeeIn('@label-quantity', '2.3457')
+                // Quantity is shown unrounded (stored and displayed with up to 10 decimal places)
+                ->assertSeeIn('@label-quantity', '2.34567')
                 // Price is rounded to  decimal places
                 // and has the currency symbol according to the account currency and user locale
                 ->assertSeeIn('@label-price', '$1.23')
