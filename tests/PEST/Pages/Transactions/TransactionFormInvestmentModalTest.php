@@ -137,3 +137,21 @@ it('confirms discarding the changes when pressing Escape with a dirty form', fun
     $this->confirmSwal($page);
     $this->waitUntil($page, investmentModalIsClosed());
 })->group('critical');
+
+it('calculates the price from the cash flow in the modal', function () {
+    $page = visit(route('account-entity.show', ['account_entity' => $this->account->id]));
+    investmentModalOpen($page, $this->account);
+
+    $this->chooseTomSelectOption($page, 'investment', 'Test investment USD', 'Test investment USD (TIUSD)');
+    $page->select('#transaction_type', 'buy')
+        ->type('#transaction_quantity', '10')
+        ->type('#transaction_commission', '30')
+        ->type('#transaction_tax', '40')
+        ->assertVisible('#calc_price_button')
+        // The "Calc price" button asks for the cash flow with window.prompt()
+        ->script("() => { window.prompt = () => '-270'; }");
+
+    // -270 = -(10 × price + 30 + 40)
+    $page->click('#calc_price_button');
+    $this->waitUntil($page, "Number(document.querySelector('#transaction_price').value) === 20");
+})->group('critical');

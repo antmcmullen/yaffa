@@ -4,7 +4,6 @@ namespace Tests\Unit\Services;
 
 use App\Enums\TransactionType;
 use App\Models\TransactionDetailInvestment;
-
 use App\Jobs\CalculateAccountMonthlySummary;
 use App\Models\Transaction;
 use App\Models\User;
@@ -518,5 +517,4 @@ class TransactionServiceTest extends TestCase
             $this->assertCashFlowEquals($expectedCashFlow, $this->service->getTransactionCashFlow($transaction));
         }
     }
-
 }
