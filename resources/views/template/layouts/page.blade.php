@@ -82,6 +82,10 @@
                             <i class="fa-solid fa-chart-line me-2"></i>
                             {{ __('Investment provider settings') }}
                         </a>
+                        <a class="dropdown-item" href="{{ route('user.auditor-settings') }}">
+                            <i class="fa-solid fa-clipboard-check me-2"></i>
+                            {{ __('Auditor settings') }}
+                        </a>
                         <div class="dropdown-divider"></div>
                         <a class="dropdown-item" href="{{ route('user.maintenance') }}">
                             <i class="fa-solid fa-wrench me-2"></i>

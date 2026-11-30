@@ -6,8 +6,10 @@ installRouteGlobal(app);
 import MyProfile from './MyProfile.vue';
 import AiSettings from './AiSettings.vue';
 import InvestmentProviderSettings from './InvestmentProviderSettings.vue';
+import AuditorSettings from './AuditorSettings.vue';
 app.component('MyProfile', MyProfile);
 app.component('AiSettings', AiSettings);
 app.component('InvestmentProviderSettings', InvestmentProviderSettings);
+app.component('AuditorSettings', AuditorSettings);
 
 app.mount('#app');

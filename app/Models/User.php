@@ -246,6 +246,14 @@ class User extends Authenticatable implements MustVerifyEmail, Onboardable, TwoF
     }
 
     /**
+     * @return HasOne<AuditorSetting, $this>
+     */
+    public function auditorSetting(): HasOne
+    {
+        return $this->hasOne(AuditorSetting::class);
+    }
+
+    /**
      * @return HasMany<GoogleDriveConfig, $this>
      */
     public function googleDriveConfigs(): HasMany

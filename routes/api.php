@@ -17,6 +17,7 @@ use App\Http\Controllers\API\DeviceApiController;
 use App\Http\Controllers\API\NotificationApiController;
 use App\Http\Controllers\API\CurrencyRateApiController;
 use App\Http\Controllers\API\FileImportProfileApiController;
+use App\Http\Controllers\API\AuditorSettingsApiController;
 use App\Http\Controllers\API\GoogleDriveConfigApiController;
 use App\Http\Controllers\API\ImportApiController;
 use App\Http\Controllers\API\InvestmentApiController;
@@ -113,6 +114,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->name('ai.settings.show');
     Route::patch('/ai/settings', [AiUserSettingsApiController::class, 'update'])
         ->name('ai.settings.update');
+
+    // Auditor settings endpoints
+    Route::get('/auditor/settings', [AuditorSettingsApiController::class, 'show'])
+        ->name('auditor.settings.show');
+    Route::put('/auditor/settings', [AuditorSettingsApiController::class, 'update'])
+        ->name('auditor.settings.update');
+    Route::post('/auditor/settings/test', [AuditorSettingsApiController::class, 'test'])
+        ->name('auditor.settings.test');
 
     // GoogleDriveConfig endpoints
     Route::get('/google-drive/config', [GoogleDriveConfigApiController::class, 'show'])
