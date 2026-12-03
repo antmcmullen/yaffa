@@ -19,9 +19,9 @@
     $issueLabels = [
         'no_order' => __('No order number'),
         'no_invoice' => __('No invoice'),
-        'ward_missing' => __('Ward not set'),
-        'ward_mismatch' => __('Ward differs'),
-        'ward_split' => __('Split invoice'),
+        'cost_centre_missing' => __('Cost centre not set'),
+        'cost_centre_mismatch' => __('Cost centre differs'),
+        'cost_centre_split' => __('Split invoice'),
         'date_close' => __('Date differs'),
         'date_mismatch' => __('Date differs'),
     ];
@@ -39,10 +39,26 @@
                 <label for="auditor-to" class="form-label">{{ __('To') }}</label>
                 <input type="date" id="auditor-to" name="to" class="form-control" value="{{ $to->toDateString() }}">
             </div>
-            <div class="form-check mb-2">
-                <input type="checkbox" id="auditor-show-matched" name="show_matched" value="1" class="form-check-input" @checked($showMatched)>
-                <label for="auditor-show-matched" class="form-check-label">{{ __('Show matched spend and income') }}</label>
+            <div>
+                <div class="form-label" id="auditor-financial-year-label">{{ __('Financial year') }}</div>
+                <div class="d-flex flex-wrap gap-1" role="group" aria-labelledby="auditor-financial-year-label" dusk="auditor-financial-years">
+                    @foreach ($financialYears as $year)
+                        @php
+                            $yearTo = min($year->end->toDateString(), now()->toDateString());
+                            $selected = $from->toDateString() === $year->start->toDateString() && $to->toDateString() === $yearTo;
+                        @endphp
+                        <a href="{{ route('reports.auditor', array_filter(['from' => $year->start->toDateString(), 'to' => $yearTo, 'show_matched' => $showMatched ? 1 : null])) }}"
+                            @class(['btn btn-outline-secondary', 'active' => $selected])
+                            @if ($selected) aria-current="true" @endif>{{ $year->label() }}</a>
+                    @endforeach
+                </div>
             </div>
+            @unless ($client['statements_only'])
+                <div class="form-check mb-2">
+                    <input type="checkbox" id="auditor-show-matched" name="show_matched" value="1" class="form-check-input" @checked($showMatched)>
+                    <label for="auditor-show-matched" class="form-check-label">{{ __('Show matched spend and income') }}</label>
+                </div>
+            @endunless
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-primary">{{ __('Apply') }}</button>
                 <button type="submit" name="refresh" value="1" class="btn btn-outline-secondary" dusk="auditor-refresh">
@@ -71,12 +87,6 @@
     @else
         @php
             $statementProblems = collect($statements)->where('level', '!=', 'ok')->count();
-            $proofProblems = collect($proofs['proofs'])->where('level', '!=', 'ok')->count();
-            // Spend and income to check: nothing matched, or only some of the lines.
-            $unmatched = collect($spend)->whereNotIn('status', ['matched', 'exempt']);
-            $matched = collect($spend)->where('status', 'matched');
-            $incomeUnmatched = collect($income)->whereNotIn('status', ['matched', 'exempt']);
-            $incomeMatched = collect($income)->where('status', 'matched');
         @endphp
 
         <div class="row g-3 mb-3">
@@ -89,6 +99,15 @@
                     </div>
                 </a>
             </div>
+            @unless ($client['statements_only'])
+            @php
+                $proofProblems = collect($proofs['proofs'])->where('level', '!=', 'ok')->count();
+                // Spend and income to check: nothing matched, or only some of the lines.
+                $unmatched = collect($spend)->whereNotIn('status', ['matched', 'exempt']);
+                $matched = collect($spend)->where('status', 'matched');
+                $incomeUnmatched = collect($income)->whereNotIn('status', ['matched', 'exempt']);
+                $incomeMatched = collect($income)->where('status', 'matched');
+            @endphp
             <div class="col-md-6 col-xl-3">
                 <a href="#auditor-proofs" class="card text-decoration-none h-100">
                     <div class="card-body">
@@ -116,11 +135,11 @@
                     </div>
                 </a>
             </div>
+            @endunless
         </div>
 
         {{-- Bank statements and checkpoints --}}
         @php
-            $statementGrid = collect($statements)->groupBy('month')->sortKeysDesc();
             $statementAccounts = collect($statements)->unique('account_id')->values();
         @endphp
         <div class="card mb-3" id="auditor-statements">
@@ -142,11 +161,24 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach ($statementGrid as $month => $cells)
-                                <tr>
-                                    <td class="text-nowrap">{{ $month }}</td>
+                            @foreach ($statementYears as $statementYear)
+                                <tr class="table-secondary" data-financial-year="{{ $statementYear['year']->label() }}">
+                                    <th colspan="{{ $statementAccounts->count() + 1 }}" scope="rowgroup">
+                                        {{ $statementYear['year']->label() }}
+                                        @unless ($statementYear['year']->isCalendarYear())
+                                            <span class="fw-normal small">
+                                                (<span data-date="{{ $statementYear['year']->start->toDateString() }}">{{ $statementYear['year']->start->toDateString() }}</span>
+                                                – <span data-date="{{ $statementYear['year']->end->toDateString() }}">{{ $statementYear['year']->end->toDateString() }}</span>)
+                                            </span>
+                                        @endunless
+                                        <span class="fw-normal small ms-2">{{ __('Months to check') }}: {{ $statementYear['problems'] }}</span>
+                                    </th>
+                                </tr>
+                                @foreach ($statementYear['months'] as $month => $cells)
+                                <tr data-month="{{ $month }}">
+                                    <td class="text-nowrap">{{ \Carbon\Carbon::parse($month . '-01')->isoFormat('MMMM YYYY') }}</td>
                                     @foreach ($statementAccounts as $account)
-                                        @php $cell = $cells->firstWhere('account_id', $account['account_id']); @endphp
+                                        @php $cell = collect($cells)->firstWhere('account_id', $account['account_id']); @endphp
                                         <td class="table-{{ $levelClass[$cell['level']] }}" data-status="{{ $cell['status'] }}">
                                             <div class="small fw-semibold">
                                                 @if ($cell['level'] === 'ok')
@@ -204,6 +236,7 @@
                                         </td>
                                     @endforeach
                                 </tr>
+                                @endforeach
                             @endforeach
                         </tbody>
                     </table>
@@ -211,6 +244,7 @@
             </div>
         </div>
 
+        @unless ($client['statements_only'])
         {{-- Artwork proofs and invoices --}}
         @php
             $proofRows = collect($proofs['proofs']);
@@ -223,7 +257,7 @@
             </div>
             <div class="card-body">
                 <p class="text-muted small">
-                    {{ __('Each artwork proof should have an invoice with the same order number, the same ward and the same date. An invoice tagged as split covers several wards, so any proof ward matches it. A date up to :days days apart is a warning.', ['days' => $tolerance]) }}
+                    {{ __('Each artwork proof should have an invoice with the same order number, the same cost centre and the same date. An invoice tagged as split covers several cost centres, so any proof cost centre matches it. A date up to :days days apart is a warning.', ['days' => $tolerance]) }}
                 </p>
                 @if ($proofRows->isEmpty())
                     <div class="text-muted">{{ __('No artwork proofs in this period.') }}</div>
@@ -240,9 +274,9 @@
                                     <tr>
                                         <th>{{ __('Proof') }}</th>
                                         <th>{{ __('Order') }}</th>
-                                        <th>{{ __('Proof ward') }}</th>
+                                        <th>{{ __('Proof cost centre') }}</th>
                                         <th>{{ __('Invoice') }}</th>
-                                        <th>{{ __('Invoice ward') }}</th>
+                                        <th>{{ __('Invoice cost centre') }}</th>
                                         <th>{{ __('Issues') }}</th>
                                     </tr>
                                 </thead>
@@ -254,7 +288,7 @@
                                                 <div class="small text-muted" data-date="{{ $row['proof']['date'] }}">{{ $row['proof']['date'] }}</div>
                                             </td>
                                             <td>{{ $row['proof']['order'] ?? '–' }}</td>
-                                            <td>{{ $row['proof']['ward'] ?? '–' }}</td>
+                                            <td>{{ $row['proof']['cost_centre'] ?? '–' }}</td>
                                             <td>
                                                 @if ($row['invoice'])
                                                     <a href="{{ $row['invoice']['url'] }}" target="_blank" rel="noopener">{{ $row['invoice']['title'] }}</a>
@@ -263,7 +297,7 @@
                                                     –
                                                 @endif
                                             </td>
-                                            <td>{{ $row['invoice']['ward'] ?? '–' }}</td>
+                                            <td>{{ $row['invoice']['cost_centre'] ?? '–' }}</td>
                                             <td>
                                                 @forelse ($row['issues'] as $issue)
                                                     <span class="badge text-bg-{{ $levelClass[$issue['level']] }}">
@@ -295,8 +329,8 @@
                                 <a href="{{ $invoice['url'] }}" target="_blank" rel="noopener">{{ $invoice['title'] }}</a>
                                 – {{ __('Order') }} {{ $invoice['order'] }},
                                 <span data-date="{{ $invoice['date'] }}">{{ $invoice['date'] }}</span>
-                                @if ($invoice['ward'])
-                                    , {{ $invoice['ward'] }}
+                                @if ($invoice['cost_centre'])
+                                    , {{ $invoice['cost_centre'] }}
                                 @endif
                             </li>
                         @endforeach
@@ -328,5 +362,6 @@
             'exemptions' => $client['exemptions'],
             'exemptionTotals' => $incomeExemptions,
         ])
+        @endunless
     @endif
 @stop

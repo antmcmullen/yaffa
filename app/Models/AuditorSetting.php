@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $user_id
  * @property bool $enabled
+ * @property bool $statements_only  check only the bank statements, not proofs, spend or income
  * @property string|null $paperless_token
  * @property int|null $storage_path_id
  * @property int|null $statement_document_type_id
@@ -24,8 +25,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $proof_document_type_id
  * @property int|null $invoice_document_type_id
  * @property int|null $order_field_id
- * @property int|null $ward_field_id
- * @property list<string>|null $split_ward_labels
+ * @property int|null $cost_centre_field_id
+ * @property list<string>|null $split_cost_centre_labels
  * @property int|null $late_claim_date_field_id
  * @property string|null $yaffa_ids_field_name
  * @property list<array<string, mixed>>|null $exemptions  {match: payee|category, id, applies_to: income|spend|both, note} (stored JSON)
@@ -36,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Hidden('paperless_token')]
 #[Fillable(
     'enabled',
+    'statements_only',
     'paperless_token',
     'storage_path_id',
     'statement_document_type_id',
@@ -46,8 +48,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'proof_document_type_id',
     'invoice_document_type_id',
     'order_field_id',
-    'ward_field_id',
-    'split_ward_labels',
+    'cost_centre_field_id',
+    'split_cost_centre_labels',
     'late_claim_date_field_id',
     'yaffa_ids_field_name',
     'exemptions',
@@ -58,12 +60,13 @@ class AuditorSetting extends Model
 
     public const DEFAULT_YAFFA_IDS_FIELD_NAME = 'YAFFA Transactions';
 
-    public const DEFAULT_SPLIT_WARD_LABELS = ['SPLIT'];
+    public const DEFAULT_SPLIT_COST_CENTRE_LABELS = ['SPLIT'];
 
     protected function casts(): array
     {
         return [
             'enabled' => 'boolean',
+            'statements_only' => 'boolean',
             'paperless_token' => 'encrypted',
             'storage_path_id' => 'integer',
             'statement_document_type_id' => 'integer',
@@ -73,8 +76,8 @@ class AuditorSetting extends Model
             'proof_document_type_id' => 'integer',
             'invoice_document_type_id' => 'integer',
             'order_field_id' => 'integer',
-            'ward_field_id' => 'integer',
-            'split_ward_labels' => 'array',
+            'cost_centre_field_id' => 'integer',
+            'split_cost_centre_labels' => 'array',
             'late_claim_date_field_id' => 'integer',
             'exemptions' => 'array',
         ];

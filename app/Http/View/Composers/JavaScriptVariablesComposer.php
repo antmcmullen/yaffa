@@ -39,6 +39,7 @@ class JavaScriptVariablesComposer
                 'locale' => $user->locale,
                 'start_date' => $user->start_date,
                 'end_date' => $user->end_date,
+                'financial_year_start' => $user->nextFinancialYearStart(),
                 'account_details_date_range' => $user->account_details_date_range,
                 'auto_merge_standard_transaction_items' => $user->auto_merge_standard_transaction_items,
                 'recharge_tags_enabled' => (bool) $user->recharge_tags_enabled,

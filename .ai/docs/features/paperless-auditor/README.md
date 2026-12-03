@@ -13,6 +13,18 @@ storage path, and the document type / custom field ids for each check, plus the 
 client from that row. A user without an enabled row with a token and a storage path gets a 404 for every
 auditor route (closure middleware, before any Form Request validation) and no nav link.
 
+### Full audit or bank statements only
+
+**What to check** (`auditor_settings.statements_only`, default off) limits the audit to the bank statements, for
+a user who does not keep a document for every transaction:
+
+- The page shows only the statements section, and the storage path's documents are not read from Paperless.
+- The storage path is optional. Without one, a statement in any storage path is fine (never `misfiled`).
+- Documents cannot be linked to transactions (404). Existing links are kept.
+- The sync only removes the Inbox tag from matched statements. It leaves every YAFFA ids field as it is,
+  including the ones an earlier full audit wrote, and does not need the field to exist.
+- The settings of the other checks are hidden but kept, so switching back restores the full audit.
+
 Server-wide settings stay in `config/auditor.php`: `PAPERLESS_URL` (one URL for all users, so a user can
 never make the server call an arbitrary address), `PAPERLESS_VERIFY_SSL`, the queue name, the cache time
 and the date tolerance. No client names, emails or ids are in the code.
@@ -27,6 +39,15 @@ The statement title format is `<prefix><account>-<YYYY-MM-DD>`: only the prefix 
 with `preg_quote()`, so no user-supplied regular expression is ever run. Account labels must match
 `[A-Za-z0-9 _-]+`.
 
+## Dates
+
+The page opens on the user's current [financial year](../financial-year/README.md) up to today, or on the last
+12 months when the user has not set one. Buttons select the current financial year and up to four earlier ones,
+back to the user's start date.
+
+The statement months are grouped by financial year. A month belongs to the year that contains its last day, so a
+year from 6 April lists April to March, and a range that ends on 5 April leaves out the April it ends in.
+
 Paperless is read for the checks; the only writes are the sync below and `paperless_document_links`.
 
 ## Checks (`App\Services\Auditor\AuditorService`)
@@ -34,7 +55,7 @@ Paperless is read for the checks; the only writes are the sync below and `paperl
 | Check | Rule |
 | ----- | ---- |
 | Statements | For each account in `statements.accounts` (Paperless account label => YAFFA account id) and each month: an active `AccountBalanceCheckpoint` and a statement-type document. Account comes from the Account custom field, falling back to the number in the title; the month from the title date (Paperless `created` is often the scan date). Statements are fetched from **every** storage path, so a statement filed elsewhere shows as `misfiled` (warning). A `Closing Balance` field that differs from every checkpoint in the month is `balance_mismatch`. |
-| Proofs | Each artwork proof dated in the range needs an invoice with the same `AssociatedOrder`, the same `Ward` and the same date. An invoice whose ward is one of `proofs.split_ward_labels` (default `SPLIT`) covers several wards: any proof ward matches it (shown as a green "Split invoice" note), but a proof with no ward is still a warning. The best invoice is the one with the same ward, then a split invoice, then any other; ties go to the smallest date gap. Gap 1..`date_tolerance_days` is a warning; more is a problem. Invoices in the range whose order has no proof are listed separately. |
+| Proofs | Each artwork proof dated in the range needs an invoice with the same `AssociatedOrder`, the same cost centre and the same date. An invoice whose cost centre is one of `proofs.split_cost_centre_labels` (default `SPLIT`) covers several cost centres: any proof cost centre matches it (shown as a green "Split invoice" note), but a proof with no cost centre is still a warning. The best invoice is the one with the same cost centre, then a split invoice, then any other; ties go to the smallest date gap. Gap 1..`date_tolerance_days` is a warning; more is a problem. Invoices in the range whose order has no proof are listed separately. |
 | Spend | Each standard, non-schedule withdrawal in the range is checked **line by line** (transaction items). A line is covered by its own document (a link with `transaction_item_id`, or a reference number in the line's comment) or by a document for the whole transaction (a link without a line, or a reference number in the transaction comment). Status: `matched` (every line covered), `partial`, `unmatched`. A reference number has 4+ digits, is not a 19xx/20xx year, ignores leading zeros, and is a document's `AssociatedOrder` or appears in its title. Suggestions (up to 3): documents within the tolerance of the payment date, by `created` **or the Late Claim Date custom field** (`late_claim_date_field_id`: when a cost was claimed and repaid), whose text contains the amount (thousands separators ignored) and that no other spend already claims. They are offered for the whole transaction when nothing is covered, and per line for the uncovered lines of a multi-line transaction. Only statements of an audited account (recognised by the Account field or title pattern) are excluded as evidence; other documents filed with the statement type still count. |
 | Income | Deposits get the same line-by-line check as spend (`incomeChecks()`, shared `moneyChecks()`): for a deposit the account is the one paid into, the counterparty is the payer, and the amount is `amount_to`. Shown in its own section and summary tile. Documents that support deposits are part of the sync too. |
 | Exemptions | "No document needed" rules in the user's settings (`auditor_settings.exemptions`): match a payee/payer or a category (a line's category or its parent), for income, spend or both, with a note. The first matching rule wins. A payee rule covers every line of the transaction; a category rule covers the lines in that category. A line with a document stays covered by the document. A transaction whose lines are all covered only by exemptions is `exempt`: it is left out of "to check" but listed under its section with a count and total per rule (`exemptionTotals()`), so the exempt balance can be reviewed. Rule targets must be the user's own payees and categories (validated on save). |

@@ -54,9 +54,11 @@ return [
                 ['value' => 'thisMonth', 'label' => 'This month'],
                 ['value' => 'thisQuarter', 'label' => 'This quarter'],
                 ['value' => 'thisYear', 'label' => 'This year'],
+                ['value' => 'thisFinancialYear', 'label' => 'This financial year'],
                 ['value' => 'thisMonthToDate', 'label' => 'This month to date'],
                 ['value' => 'thisQuarterToDate', 'label' => 'This quarter to date'],
                 ['value' => 'thisYearToDate', 'label' => 'This year to date'],
+                ['value' => 'thisFinancialYearToDate', 'label' => 'This financial year to date'],
             ],
         ],
         [
@@ -75,6 +77,7 @@ return [
             'options' => [
                 ['value' => 'previousMonth', 'label' => 'Previous month'],
                 ['value' => 'previousMonthToDate', 'label' => 'Previous month to date'],
+                ['value' => 'previousFinancialYear', 'label' => 'Previous financial year'],
             ],
         ]
     ]

@@ -30,7 +30,7 @@ const AUDITOR_INVOICE_TYPE = 26;
 const AUDITOR_LATE_CLAIM_FIELD = 1;
 const AUDITOR_ACCOUNT_FIELD = 2;
 const AUDITOR_CLOSING_FIELD = 3;
-const AUDITOR_WARD_FIELD = 6;
+const AUDITOR_COST_CENTRE_FIELD = 6;
 const AUDITOR_ORDER_FIELD = 7;
 const AUDITOR_YAFFA_FIELD = 9;
 const AUDITOR_INBOX_TAG = 4;
@@ -42,7 +42,8 @@ const AUDITOR_INBOX_TAG = 4;
  */
 function auditorClient(string $email = 'client@example.test'): array
 {
-    $user = User::factory()->create(['email' => $email]);
+    // fresh(): the start date has a database default
+    $user = User::factory()->create(['email' => $email])->fresh();
     AccountGroup::factory()->for($user)->create();
     Currency::factory()->for($user)->create(['base' => true]);
     $account = AccountEntity::factory()->asAccount($user)->create(['name' => 'Day to Day']);
@@ -67,7 +68,7 @@ function auditorClient(string $email = 'client@example.test'): array
         'proof_document_type_id' => AUDITOR_PROOF_TYPE,
         'invoice_document_type_id' => AUDITOR_INVOICE_TYPE,
         'order_field_id' => AUDITOR_ORDER_FIELD,
-        'ward_field_id' => AUDITOR_WARD_FIELD,
+        'cost_centre_field_id' => AUDITOR_COST_CENTRE_FIELD,
     ]);
 
     return [$user, $account];
@@ -106,7 +107,7 @@ function paperlessData(array $documents = [], array $statements = []): array
         'statements' => $statements,
         'fields' => [
             AUDITOR_ACCOUNT_FIELD => ['name' => 'Account', 'data_type' => 'select', 'options' => ['opt-5678' => '12345678', 'opt-other' => '99999999']],
-            AUDITOR_WARD_FIELD => ['name' => 'Ward', 'data_type' => 'select', 'options' => ['w-a' => 'NORTH WARD', 'w-b' => 'SOUTH WARD', 'w-s' => 'SPLIT']],
+            AUDITOR_COST_CENTRE_FIELD => ['name' => 'Cost centre', 'data_type' => 'select', 'options' => ['w-a' => 'NORTH', 'w-b' => 'SOUTH', 'w-s' => 'SPLIT']],
             AUDITOR_ORDER_FIELD => ['name' => 'AssociatedOrder', 'data_type' => 'integer', 'options' => []],
             AUDITOR_YAFFA_FIELD => ['name' => 'YAFFA Transactions', 'data_type' => 'string', 'options' => []],
         ],
@@ -277,18 +278,18 @@ it('checks every artwork proof against its invoice', function () {
 
     $data = paperlessData([
         // 100: matching invoice
-        paperlessDoc(1, 'Order-100-', AUDITOR_PROOF_TYPE, '2026-10-01', [AUDITOR_ORDER_FIELD => 100, AUDITOR_WARD_FIELD => 'w-a']),
-        paperlessDoc(2, 'OrderConfirmation-100', AUDITOR_INVOICE_TYPE, '2026-10-01', [AUDITOR_ORDER_FIELD => 100, AUDITOR_WARD_FIELD => 'w-a']),
-        // 200: ward differs, date 3 days apart
-        paperlessDoc(3, 'Order-200-', AUDITOR_PROOF_TYPE, '2026-10-05', [AUDITOR_ORDER_FIELD => 200, AUDITOR_WARD_FIELD => 'w-b']),
-        paperlessDoc(4, 'OrderConfirmation-200', AUDITOR_INVOICE_TYPE, '2026-10-02', [AUDITOR_ORDER_FIELD => 200, AUDITOR_WARD_FIELD => 'w-a']),
+        paperlessDoc(1, 'Order-100-', AUDITOR_PROOF_TYPE, '2026-10-01', [AUDITOR_ORDER_FIELD => 100, AUDITOR_COST_CENTRE_FIELD => 'w-a']),
+        paperlessDoc(2, 'OrderConfirmation-100', AUDITOR_INVOICE_TYPE, '2026-10-01', [AUDITOR_ORDER_FIELD => 100, AUDITOR_COST_CENTRE_FIELD => 'w-a']),
+        // 200: cost centre differs, date 3 days apart
+        paperlessDoc(3, 'Order-200-', AUDITOR_PROOF_TYPE, '2026-10-05', [AUDITOR_ORDER_FIELD => 200, AUDITOR_COST_CENTRE_FIELD => 'w-b']),
+        paperlessDoc(4, 'OrderConfirmation-200', AUDITOR_INVOICE_TYPE, '2026-10-02', [AUDITOR_ORDER_FIELD => 200, AUDITOR_COST_CENTRE_FIELD => 'w-a']),
         // 300: no invoice
-        paperlessDoc(5, 'Order-300-', AUDITOR_PROOF_TYPE, '2026-10-06', [AUDITOR_ORDER_FIELD => 300, AUDITOR_WARD_FIELD => 'w-a']),
+        paperlessDoc(5, 'Order-300-', AUDITOR_PROOF_TYPE, '2026-10-06', [AUDITOR_ORDER_FIELD => 300, AUDITOR_COST_CENTRE_FIELD => 'w-a']),
         // no order number
         paperlessDoc(6, 'Proof without order', AUDITOR_PROOF_TYPE, '2026-10-07'),
         // 400: invoice 20 days away
-        paperlessDoc(7, 'Order-400-', AUDITOR_PROOF_TYPE, '2026-10-08', [AUDITOR_ORDER_FIELD => 400, AUDITOR_WARD_FIELD => 'w-a']),
-        paperlessDoc(8, 'OrderConfirmation-400', AUDITOR_INVOICE_TYPE, '2026-10-28', [AUDITOR_ORDER_FIELD => 400, AUDITOR_WARD_FIELD => 'w-a']),
+        paperlessDoc(7, 'Order-400-', AUDITOR_PROOF_TYPE, '2026-10-08', [AUDITOR_ORDER_FIELD => 400, AUDITOR_COST_CENTRE_FIELD => 'w-a']),
+        paperlessDoc(8, 'OrderConfirmation-400', AUDITOR_INVOICE_TYPE, '2026-10-28', [AUDITOR_ORDER_FIELD => 400, AUDITOR_COST_CENTRE_FIELD => 'w-a']),
         // 500: invoice without a proof
         paperlessDoc(9, 'OrderConfirmation-500', AUDITOR_INVOICE_TYPE, '2026-10-10', [AUDITOR_ORDER_FIELD => 500]),
         // proof outside the range
@@ -302,8 +303,8 @@ it('checks every artwork proof against its invoice', function () {
     expect($byProof)->toHaveCount(5)
         ->and($codes(1))->toBe([])
         ->and($byProof[1]['level'])->toBe('ok')
-        ->and($byProof[1]['proof']['ward'])->toBe('NORTH WARD')
-        ->and($codes(3))->toBe(['ward_mismatch', 'date_close'])
+        ->and($byProof[1]['proof']['cost_centre'])->toBe('NORTH')
+        ->and($codes(3))->toBe(['cost_centre_mismatch', 'date_close'])
         ->and($byProof[3]['invoice']['gap_days'])->toBe(3)
         ->and($codes(5))->toBe(['no_invoice'])
         ->and($codes(6))->toBe(['no_order'])
@@ -312,30 +313,30 @@ it('checks every artwork proof against its invoice', function () {
         ->and($result['proofs'][0]['level'])->toBe('danger');
 });
 
-it('accepts any proof ward for an invoice tagged as split', function () {
+it('accepts any proof cost centre for an invoice tagged as split', function () {
     [$user] = auditorClient();
     $client = app(AuditorService::class)->clientFor($user);
 
     $data = paperlessData([
-        // 700: one split invoice for proofs in two wards; a proof without a ward is still a warning
-        paperlessDoc(1, 'OrderConfirmation-700', AUDITOR_INVOICE_TYPE, '2026-10-01', [AUDITOR_ORDER_FIELD => 700, AUDITOR_WARD_FIELD => 'w-s']),
-        paperlessDoc(2, 'Order-700-a', AUDITOR_PROOF_TYPE, '2026-10-01', [AUDITOR_ORDER_FIELD => 700, AUDITOR_WARD_FIELD => 'w-a']),
-        paperlessDoc(3, 'Order-700-b', AUDITOR_PROOF_TYPE, '2026-10-01', [AUDITOR_ORDER_FIELD => 700, AUDITOR_WARD_FIELD => 'w-b']),
+        // 700: one split invoice for proofs in two cost centres; a proof without a cost centre is still a warning
+        paperlessDoc(1, 'OrderConfirmation-700', AUDITOR_INVOICE_TYPE, '2026-10-01', [AUDITOR_ORDER_FIELD => 700, AUDITOR_COST_CENTRE_FIELD => 'w-s']),
+        paperlessDoc(2, 'Order-700-a', AUDITOR_PROOF_TYPE, '2026-10-01', [AUDITOR_ORDER_FIELD => 700, AUDITOR_COST_CENTRE_FIELD => 'w-a']),
+        paperlessDoc(3, 'Order-700-b', AUDITOR_PROOF_TYPE, '2026-10-01', [AUDITOR_ORDER_FIELD => 700, AUDITOR_COST_CENTRE_FIELD => 'w-b']),
         paperlessDoc(4, 'Order-700-none', AUDITOR_PROOF_TYPE, '2026-10-01', [AUDITOR_ORDER_FIELD => 700]),
-        // 800: an invoice in the proof's own ward wins over a split one
-        paperlessDoc(5, 'OrderConfirmation-800-split', AUDITOR_INVOICE_TYPE, '2026-10-02', [AUDITOR_ORDER_FIELD => 800, AUDITOR_WARD_FIELD => 'w-s']),
-        paperlessDoc(6, 'OrderConfirmation-800-a', AUDITOR_INVOICE_TYPE, '2026-10-04', [AUDITOR_ORDER_FIELD => 800, AUDITOR_WARD_FIELD => 'w-a']),
-        paperlessDoc(7, 'Order-800-', AUDITOR_PROOF_TYPE, '2026-10-02', [AUDITOR_ORDER_FIELD => 800, AUDITOR_WARD_FIELD => 'w-a']),
+        // 800: an invoice in the proof's own cost centre wins over a split one
+        paperlessDoc(5, 'OrderConfirmation-800-split', AUDITOR_INVOICE_TYPE, '2026-10-02', [AUDITOR_ORDER_FIELD => 800, AUDITOR_COST_CENTRE_FIELD => 'w-s']),
+        paperlessDoc(6, 'OrderConfirmation-800-a', AUDITOR_INVOICE_TYPE, '2026-10-04', [AUDITOR_ORDER_FIELD => 800, AUDITOR_COST_CENTRE_FIELD => 'w-a']),
+        paperlessDoc(7, 'Order-800-', AUDITOR_PROOF_TYPE, '2026-10-02', [AUDITOR_ORDER_FIELD => 800, AUDITOR_COST_CENTRE_FIELD => 'w-a']),
     ]);
 
     $byProof = collect(app(AuditorService::class)->proofChecks($client, $data, Carbon::parse('2026-10-01'), Carbon::parse('2026-10-31'))['proofs'])
         ->keyBy(fn (array $row) => $row['proof']['id']);
 
-    expect(array_column($byProof[2]['issues'], 'code'))->toBe(['ward_split'])
+    expect(array_column($byProof[2]['issues'], 'code'))->toBe(['cost_centre_split'])
         ->and($byProof[2]['level'])->toBe('ok')
         ->and($byProof[2]['invoice']['split'])->toBeTrue()
         ->and($byProof[3]['level'])->toBe('ok')
-        ->and(array_column($byProof[4]['issues'], 'code'))->toBe(['ward_missing'])
+        ->and(array_column($byProof[4]['issues'], 'code'))->toBe(['cost_centre_missing'])
         ->and($byProof[7]['invoice']['id'])->toBe(6)
         ->and($byProof[7]['invoice']['split'])->toBeFalse();
 });
@@ -1061,3 +1062,93 @@ it('ignores inactive checkpoints when cross-referencing statements', function ()
         ->and($rows['2026-09']['statements'][0]['checkpoint_candidate'])->toBeTrue()
         ->and(app(AuditorService::class)->checkpointFromStatement($user, $client, $data, 2))->not->toBeNull();
 });
+
+it('checks only the bank statements when the audit is limited to them', function () {
+    [$user, $account] = auditorClient();
+    $user->auditorSetting()->update(['statements_only' => true, 'storage_path_id' => null]);
+    AccountBalanceCheckpoint::factory()->for($user)->create([
+        'account_entity_id' => $account->id, 'checkpoint_date' => '2026-10-01', 'balance' => '300.00', 'checkpoint_type' => 'cash',
+    ]);
+    $withdrawal = auditorWithdrawal($user, $account, '2026-10-25', '219.50', '10001');
+    fakePaperless([
+        // without a storage path in the settings, a statement is fine in any storage path
+        paperlessDoc(10, 'statement-12345678-2026-10-01', AUDITOR_STATEMENT_TYPE, '2026-10-02', [AUDITOR_CLOSING_FIELD => 'GBP300.00'], '', 8),
+        paperlessDoc(20, 'Order-10001-', AUDITOR_PROOF_TYPE, '2026-10-25', [AUDITOR_ORDER_FIELD => 10001]),
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('reports.auditor', ['from' => '2026-10-01', 'to' => '2026-10-31']))
+        ->assertOk()
+        ->assertSee('data-status="ok"', false)
+        ->assertDontSee('id="auditor-proofs"', false)
+        ->assertDontSee('id="auditor-spend"', false)
+        ->assertDontSee('id="auditor-income"', false)
+        ->assertDontSee('name="show_matched"', false);
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'storage_path__id'));
+
+    $this->actingAs($user)
+        ->post(route('reports.auditor.links.store'), ['transaction_id' => $withdrawal->id, 'paperless_document_id' => 20])
+        ->assertNotFound();
+    expect(PaperlessDocumentLink::query()->count())->toBe(0);
+});
+
+it('only removes Inbox tags from matched statements when the audit is limited to them', function () {
+    [$user, $account] = auditorClient();
+    $user->auditorSetting()->update(['statements_only' => true, 'yaffa_ids_field_name' => 'Not in Paperless']);
+    AccountBalanceCheckpoint::factory()->for($user)->create([
+        'account_entity_id' => $account->id, 'checkpoint_date' => '2026-10-01', 'balance' => '300.00', 'checkpoint_type' => 'cash',
+    ]);
+    // a full audit linked document 20 and wrote its YAFFA ids before the switch
+    $withdrawal = auditorWithdrawal($user, $account, '2026-10-25', '219.50');
+    PaperlessDocumentLink::query()->create(['user_id' => $user->id, 'transaction_id' => $withdrawal->id, 'paperless_document_id' => 20]);
+    fakePaperless([
+        paperlessDoc(10, 'statement-12345678-2026-10-01', AUDITOR_STATEMENT_TYPE, '2026-10-02', [AUDITOR_YAFFA_FIELD => '1'], '', AUDITOR_STORAGE_PATH, [AUDITOR_INBOX_TAG]),
+        paperlessDoc(11, 'statement-12345678-2026-11-01', AUDITOR_STATEMENT_TYPE, '2026-11-02', [], '', AUDITOR_STORAGE_PATH, [AUDITOR_INBOX_TAG]),
+        paperlessDoc(20, 'Receipt', AUDITOR_INVOICE_TYPE, '2026-10-25', [AUDITOR_YAFFA_FIELD => '1,2'], '', AUDITOR_STORAGE_PATH, [AUDITOR_INBOX_TAG]),
+    ]);
+
+    (new SyncAuditorPaperless($user->id, SyncAuditorPaperless::MODE_APPLY))->handle(app(AuditorService::class), app(PaperlessSyncService::class));
+
+    expect(app(PaperlessSyncService::class)->status($user->id)['state'])->toBe('done')
+        ->and(bulkEdits())->toBe([
+            ['remove_tag', [10], ['tag' => AUDITOR_INBOX_TAG]],
+        ]);
+});
+
+it('opens on the current financial year and lists its months from the one it starts in', function () {
+    $this->travelTo('2026-12-03 12:00');
+    [$user] = auditorClient();
+    $user->update(['financial_year_start' => '2027-04-06', 'start_date' => '2025-01-01', 'language' => 'en']);
+    fakePaperless([]);
+
+    $page = $this->actingAs($user)->get(route('reports.auditor'))->assertOk();
+
+    expect($page->viewData('from')->toDateString())->toBe('2026-04-06')
+        ->and($page->viewData('to')->toDateString())->toBe('2026-12-03')
+        ->and(array_map(fn ($year) => $year->label(), $page->viewData('financialYears')))->toBe(['2026/27', '2025/26', '2024/25'])
+        ->and(array_keys($page->viewData('statementYears')[0]['months']))->toBe(
+            ['2026-12', '2026-11', '2026-10', '2026-09', '2026-08', '2026-07', '2026-06', '2026-05', '2026-04'],
+        );
+    $page->assertSee('April 2026');
+});
+
+it('splits a range at the start of the financial year', function (?string $startsOn, array $expected) {
+    $this->travelTo('2027-06-01 12:00');
+    [$user] = auditorClient();
+    $user->update(['financial_year_start' => $startsOn]);
+    fakePaperless([]);
+
+    $years = $this->actingAs($user)
+        ->get(route('reports.auditor', ['from' => '2026-04-06', 'to' => '2027-04-05']))
+        ->assertOk()
+        ->viewData('statementYears');
+
+    expect(collect($years)->mapWithKeys(fn (array $year) => [$year['year']->label() => [
+        array_key_last($year['months']), array_key_first($year['months']), count($year['months']), $year['problems'],
+    ]])->all())->toBe($expected);
+})->with([
+    // April 2027 belongs to the next financial year, which starts after the range ends
+    '6 April' => ['2027-04-06', ['2026/27' => ['2026-04', '2027-03', 12, 12]]],
+    '1 January' => ['2027-01-01', ['2027' => ['2027-01', '2027-04', 4, 4], '2026' => ['2026-04', '2026-12', 9, 9]]],
+    'not set' => [null, ['2027' => ['2027-01', '2027-04', 4, 4], '2026' => ['2026-04', '2026-12', 9, 9]]],
+]);

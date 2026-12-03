@@ -31,6 +31,14 @@ class UserRequest extends FormRequest
                 'date',
                 'after:start_date',
             ],
+            // Optional, so clients that do not know this setting keep working
+            'financial_year_start' => [
+                'sometimes',
+                'nullable',
+                'date_format:Y-m-d',
+                // It repeats every year, so it must be a day that every year has
+                'not_regex:/-02-29$/',
+            ],
             'account_details_date_range' => [
                 'required',
                 'string',
@@ -57,6 +65,16 @@ class UserRequest extends FormRequest
                 'nullable',
                 'date',
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'financial_year_start.not_regex' => __('The financial year must start on a day that every year has.'),
         ];
     }
 }

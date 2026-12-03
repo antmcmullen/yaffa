@@ -15,11 +15,19 @@
     <div class="card mb-3">
         <div class="card-body">
             <p class="mb-2">
-                {{ __('Every Paperless document that supports a YAFFA withdrawal or deposit gets the transaction ids in its ":field" field and loses its Inbox tag. A document that no longer supports any transaction has the field removed. Nothing else on the documents is changed.', ['field' => $client['yaffa_ids_field_name']]) }}
-                {{ __('Bank statements matched to a balance checkpoint (a checkpoint in the same month, with the same closing balance when the statement has one) lose their Inbox tag too.') }}
+                @if ($client['statements_only'])
+                    {{ __('Bank statements matched to a balance checkpoint (a checkpoint in the same month, with the same closing balance when the statement has one) lose their Inbox tag. Nothing else on the documents is changed.') }}
+                @else
+                    {{ __('Every Paperless document that supports a YAFFA withdrawal or deposit gets the transaction ids in its ":field" field and loses its Inbox tag. A document that no longer supports any transaction has the field removed. Nothing else on the documents is changed.', ['field' => $client['yaffa_ids_field_name']]) }}
+                    {{ __('Bank statements matched to a balance checkpoint (a checkpoint in the same month, with the same closing balance when the statement has one) lose their Inbox tag too.') }}
+                @endif
             </p>
             <p class="text-muted small mb-0">
-                {{ __('This runs in the background on the ":queue" queue, so a queue worker must be listening to it. Linking or unlinking a document on the auditor page queues an update of that document.', ['queue' => $queue]) }}
+                @if ($client['statements_only'])
+                    {{ __('This runs in the background on the ":queue" queue, so a queue worker must be listening to it.', ['queue' => $queue]) }}
+                @else
+                    {{ __('This runs in the background on the ":queue" queue, so a queue worker must be listening to it. Linking or unlinking a document on the auditor page queues an update of that document.', ['queue' => $queue]) }}
+                @endif
             </p>
         </div>
     </div>
