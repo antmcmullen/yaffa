@@ -48,6 +48,36 @@
             </div>
           </div>
 
+          <div class="row mb-3">
+            <div id="auditor_scope_label" class="col-form-label col-sm-4">
+              {{ __('What to check') }}
+            </div>
+            <div
+              class="col-sm-8 pt-2"
+              role="radiogroup"
+              aria-labelledby="auditor_scope_label"
+            >
+              <div
+                v-for="scope in scopes"
+                :key="scope.id"
+                class="form-check mb-2"
+              >
+                <input
+                  :id="scope.id"
+                  v-model="form.statements_only"
+                  class="form-check-input"
+                  type="radio"
+                  name="statements_only"
+                  :value="scope.statementsOnly"
+                />
+                <label class="form-check-label" :for="scope.id">
+                  {{ scope.label }}
+                  <small class="d-block text-muted">{{ scope.help }}</small>
+                </label>
+              </div>
+            </div>
+          </div>
+
           <!-- Connection -->
           <h6 class="text-muted mt-4 mb-3">{{ __('Paperless connection') }}</h6>
           <div class="row mb-3">
@@ -166,7 +196,13 @@
                 :options="test?.storage_paths"
               />
               <small class="form-text text-muted">
-                {{ __('All audited documents are in this storage path.') }}
+                {{
+                  form.statements_only
+                    ? __(
+                        'Optional. A statement filed in another storage path gets a warning. Leave empty to accept statements from any storage path.',
+                      )
+                    : __('All audited documents are in this storage path.')
+                }}
               </small>
             </div>
           </div>
@@ -307,204 +343,210 @@
             </div>
           </div>
 
-          <!-- Proofs -->
-          <h6 class="text-muted mt-4 mb-3">
-            {{ __('Artwork proofs and invoices') }}
-          </h6>
-          <div
-            v-for="picker in proofPickers"
-            :key="picker.key"
-            class="row mb-3"
-          >
-            <label
-              class="col-form-label col-sm-4"
-              :for="'auditor_' + picker.key"
+          <!-- Proofs, spend and income: the values are kept while only statements are checked -->
+          <div v-show="!form.statements_only" data-testid="auditor-full-audit">
+            <h6 class="text-muted mt-4 mb-3">
+              {{ __('Artwork proofs and invoices') }}
+            </h6>
+            <div
+              v-for="picker in proofPickers"
+              :key="picker.key"
+              class="row mb-3"
             >
-              {{ picker.label }}
-            </label>
-            <div class="col-sm-8">
-              <auditor-id-picker
-                v-model="form[picker.key]"
-                :input-id="'auditor_' + picker.key"
-                :options="picker.options"
-              />
-            </div>
-          </div>
-          <div class="row mb-3">
-            <label class="col-form-label col-sm-4" for="auditor_split_labels">
-              {{ __('Split ward labels') }}
-            </label>
-            <div class="col-sm-8">
-              <input
-                id="auditor_split_labels"
-                v-model="splitLabels"
-                type="text"
-                class="form-control"
-              />
-              <small class="form-text text-muted">
-                {{
-                  __(
-                    'Comma-separated. An invoice with one of these wards covers several wards, so any proof ward matches it.',
-                  )
-                }}
-              </small>
-            </div>
-          </div>
-
-          <!-- Spend -->
-          <h6 class="text-muted mt-4 mb-3">
-            {{ __('Spend and supporting documents') }}
-          </h6>
-          <div class="row mb-3">
-            <label class="col-form-label col-sm-4" for="auditor_late_claim">
-              {{ __('Late Claim Date field') }}
-            </label>
-            <div class="col-sm-8">
-              <auditor-id-picker
-                v-model="form.late_claim_date_field_id"
-                input-id="auditor_late_claim"
-                :options="customFieldOptions"
-              />
-              <small class="form-text text-muted">
-                {{
-                  __(
-                    'A date field for when a cost was claimed and repaid, if later than the invoice date.',
-                  )
-                }}
-              </small>
-            </div>
-          </div>
-          <div class="row mb-3">
-            <label class="col-form-label col-sm-4" for="auditor_ids_field">
-              {{ __('YAFFA ids field') }}
-            </label>
-            <div class="col-sm-8">
-              <input
-                id="auditor_ids_field"
-                v-model="form.yaffa_ids_field_name"
-                type="text"
-                class="form-control"
-                :list="textFieldListId"
-              />
-              <datalist :id="textFieldListId">
-                <option
-                  v-for="field in textFields"
-                  :key="field.id"
-                  :value="field.name"
-                ></option>
-              </datalist>
-              <small class="form-text text-muted">
-                {{
-                  __(
-                    'Name of the Paperless text field the sync writes the YAFFA transaction ids to. It must exist in Paperless.',
-                  )
-                }}
-              </small>
-            </div>
-          </div>
-
-          <!-- Exemptions -->
-          <h6 class="text-muted mt-4 mb-3">{{ __('No document needed') }}</h6>
-          <p class="text-muted small">
-            {{
-              __(
-                'Spend or income from these payees, or in these categories (including their subcategories), needs no document. The auditor lists them separately with a total per rule, so the exempt balance can still be checked.',
-              )
-            }}
-          </p>
-          <div
-            v-for="(rule, index) in form.exemptions"
-            :key="index"
-            class="row g-2 mb-2 align-items-start"
-            :data-exemption-row="index"
-          >
-            <div class="col-md-2">
-              <select
-                v-model="rule.applies_to"
-                class="form-select"
-                :aria-label="__('Applies to')"
+              <label
+                class="col-form-label col-sm-4"
+                :for="'auditor_' + picker.key"
               >
-                <option value="both">{{ __('Spend and income') }}</option>
-                <option value="spend">{{ __('Spend') }}</option>
-                <option value="income">{{ __('Income') }}</option>
-              </select>
-            </div>
-            <div class="col-md-2">
-              <select
-                v-model="rule.match"
-                class="form-select"
-                :aria-label="__('Match by')"
-                @change="rule.id = null"
-              >
-                <option value="payee">{{ __('Payee') }}</option>
-                <option value="category">{{ __('Category') }}</option>
-              </select>
-            </div>
-            <div class="col-md-4">
-              <select
-                v-model="rule.id"
-                class="form-select"
-                :aria-label="
-                  rule.match === 'payee' ? __('Payee') : __('Category')
-                "
-                :class="{ 'is-invalid': errors['exemptions.' + index + '.id'] }"
-              >
-                <option :value="null">
-                  {{ rule.match === 'payee' ? __('Payee') : __('Category') }}
-                </option>
-                <option
-                  v-for="option in rule.match === 'payee' ? payees : categories"
-                  :key="option.id"
-                  :value="option.id"
-                >
-                  {{ option.name
-                  }}{{ option.active ? '' : ' (' + __('inactive') + ')' }}
-                </option>
-              </select>
-              <div
-                v-if="errors['exemptions.' + index + '.id']"
-                class="invalid-feedback"
-              >
-                {{ errors['exemptions.' + index + '.id'][0] }}
+                {{ picker.label }}
+              </label>
+              <div class="col-sm-8">
+                <auditor-id-picker
+                  v-model="form[picker.key]"
+                  :input-id="'auditor_' + picker.key"
+                  :options="picker.options"
+                />
               </div>
             </div>
-            <div class="col-md-3">
-              <input
-                v-model="rule.note"
-                type="text"
-                class="form-control"
-                maxlength="191"
-                :placeholder="__('Reason')"
-                :aria-label="__('Reason')"
-              />
+            <div class="row mb-3">
+              <label class="col-form-label col-sm-4" for="auditor_split_labels">
+                {{ __('Split cost centre labels') }}
+              </label>
+              <div class="col-sm-8">
+                <input
+                  id="auditor_split_labels"
+                  v-model="splitLabels"
+                  type="text"
+                  class="form-control"
+                />
+                <small class="form-text text-muted">
+                  {{
+                    __(
+                      'Comma-separated. An invoice with one of these labels covers several cost centres, so it matches a proof for any cost centre.',
+                    )
+                  }}
+                </small>
+              </div>
             </div>
-            <div class="col-md-1">
-              <button
-                type="button"
-                class="btn btn-outline-danger"
-                :title="__('Remove')"
-                @click="form.exemptions.splice(index, 1)"
-              >
-                <i class="fa fa-trash"></i>
-              </button>
+
+            <!-- Spend -->
+            <h6 class="text-muted mt-4 mb-3">
+              {{ __('Spend and supporting documents') }}
+            </h6>
+            <div class="row mb-3">
+              <label class="col-form-label col-sm-4" for="auditor_late_claim">
+                {{ __('Late Claim Date field') }}
+              </label>
+              <div class="col-sm-8">
+                <auditor-id-picker
+                  v-model="form.late_claim_date_field_id"
+                  input-id="auditor_late_claim"
+                  :options="customFieldOptions"
+                />
+                <small class="form-text text-muted">
+                  {{
+                    __(
+                      'A date field for when a cost was claimed and repaid, if later than the invoice date.',
+                    )
+                  }}
+                </small>
+              </div>
             </div>
+            <div class="row mb-3">
+              <label class="col-form-label col-sm-4" for="auditor_ids_field">
+                {{ __('YAFFA ids field') }}
+              </label>
+              <div class="col-sm-8">
+                <input
+                  id="auditor_ids_field"
+                  v-model="form.yaffa_ids_field_name"
+                  type="text"
+                  class="form-control"
+                  :list="textFieldListId"
+                />
+                <datalist :id="textFieldListId">
+                  <option
+                    v-for="field in textFields"
+                    :key="field.id"
+                    :value="field.name"
+                  ></option>
+                </datalist>
+                <small class="form-text text-muted">
+                  {{
+                    __(
+                      'Name of the Paperless text field the sync writes the YAFFA transaction ids to. It must exist in Paperless.',
+                    )
+                  }}
+                </small>
+              </div>
+            </div>
+
+            <!-- Exemptions -->
+            <h6 class="text-muted mt-4 mb-3">{{ __('No document needed') }}</h6>
+            <p class="text-muted small">
+              {{
+                __(
+                  'Spend or income from these payees, or in these categories (including their subcategories), needs no document. The auditor lists them separately with a total per rule, so the exempt balance can still be checked.',
+                )
+              }}
+            </p>
+            <div
+              v-for="(rule, index) in form.exemptions"
+              :key="index"
+              class="row g-2 mb-2 align-items-start"
+              :data-exemption-row="index"
+            >
+              <div class="col-md-2">
+                <select
+                  v-model="rule.applies_to"
+                  class="form-select"
+                  :aria-label="__('Applies to')"
+                >
+                  <option value="both">{{ __('Spend and income') }}</option>
+                  <option value="spend">{{ __('Spend') }}</option>
+                  <option value="income">{{ __('Income') }}</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <select
+                  v-model="rule.match"
+                  class="form-select"
+                  :aria-label="__('Match by')"
+                  @change="rule.id = null"
+                >
+                  <option value="payee">{{ __('Payee') }}</option>
+                  <option value="category">{{ __('Category') }}</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <select
+                  v-model="rule.id"
+                  class="form-select"
+                  :aria-label="
+                    rule.match === 'payee' ? __('Payee') : __('Category')
+                  "
+                  :class="{
+                    'is-invalid': errors['exemptions.' + index + '.id'],
+                  }"
+                >
+                  <option :value="null">
+                    {{ rule.match === 'payee' ? __('Payee') : __('Category') }}
+                  </option>
+                  <option
+                    v-for="option in rule.match === 'payee'
+                      ? payees
+                      : categories"
+                    :key="option.id"
+                    :value="option.id"
+                  >
+                    {{ option.name
+                    }}{{ option.active ? '' : ' (' + __('inactive') + ')' }}
+                  </option>
+                </select>
+                <div
+                  v-if="errors['exemptions.' + index + '.id']"
+                  class="invalid-feedback"
+                >
+                  {{ errors['exemptions.' + index + '.id'][0] }}
+                </div>
+              </div>
+              <div class="col-md-3">
+                <input
+                  v-model="rule.note"
+                  type="text"
+                  class="form-control"
+                  maxlength="191"
+                  :placeholder="__('Reason')"
+                  :aria-label="__('Reason')"
+                />
+              </div>
+              <div class="col-md-1">
+                <button
+                  type="button"
+                  class="btn btn-outline-danger"
+                  :title="__('Remove')"
+                  @click="form.exemptions.splice(index, 1)"
+                >
+                  <i class="fa fa-trash"></i>
+                </button>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              dusk="button-auditor-add-exemption"
+              @click="
+                form.exemptions.push({
+                  applies_to: 'income',
+                  match: 'payee',
+                  id: null,
+                  note: '',
+                })
+              "
+            >
+              <i class="fa fa-plus"></i>
+              {{ __('Add rule') }}
+            </button>
           </div>
-          <button
-            type="button"
-            class="btn btn-sm btn-outline-secondary"
-            dusk="button-auditor-add-exemption"
-            @click="
-              form.exemptions.push({
-                applies_to: 'income',
-                match: 'payee',
-                id: null,
-                note: '',
-              })
-            "
-          >
-            <i class="fa fa-plus"></i>
-            {{ __('Add rule') }}
-          </button>
         </template>
       </div>
 
@@ -537,6 +579,7 @@
 
   const emptyForm = () => ({
     enabled: false,
+    statements_only: false,
     paperless_token: '',
     clear_token: false,
     storage_path_id: null,
@@ -548,8 +591,8 @@
     proof_document_type_id: null,
     invoice_document_type_id: null,
     order_field_id: null,
-    ward_field_id: null,
-    split_ward_labels: [],
+    cost_centre_field_id: null,
+    split_cost_centre_labels: [],
     late_claim_date_field_id: null,
     yaffa_ids_field_name: '',
     exemptions: [],
@@ -577,14 +620,34 @@
     computed: {
       splitLabels: {
         get() {
-          return this.form.split_ward_labels.join(', ');
+          return this.form.split_cost_centre_labels.join(', ');
         },
         set(value) {
-          this.form.split_ward_labels = value
+          this.form.split_cost_centre_labels = value
             .split(',')
             .map((label) => label.trim())
             .filter((label) => label !== '');
         },
+      },
+      scopes() {
+        return [
+          {
+            id: 'auditor_scope_full',
+            statementsOnly: false,
+            label: __('Full audit'),
+            help: __(
+              'Bank statements, artwork proofs, spend and income. Every withdrawal and deposit needs a supporting document.',
+            ),
+          },
+          {
+            id: 'auditor_scope_statements',
+            statementsOnly: true,
+            label: __('Bank statements only'),
+            help: __(
+              'Each account needs a bank statement and a matching balance checkpoint every month. Spend and income are not checked.',
+            ),
+          },
+        ];
       },
       customFieldOptions() {
         return this.test?.custom_fields ?? null;
@@ -618,8 +681,8 @@
             options: this.customFieldOptions,
           },
           {
-            key: 'ward_field_id',
-            label: __('Ward field'),
+            key: 'cost_centre_field_id',
+            label: __('Cost centre field'),
             options: this.customFieldOptions,
           },
         ];
@@ -715,10 +778,13 @@
           statement_accounts: this.form.statement_accounts.filter(
             (row) => row.label !== '' || row.account_entity_id !== null,
           ),
-          exemptions: this.form.exemptions.map((rule) => ({
-            ...rule,
-            note: rule.note || null,
-          })),
+          exemptions: this.form.exemptions
+            // An unfinished rule is hidden in a statements-only audit, so its error could not be seen
+            .filter((rule) => !this.form.statements_only || rule.id !== null)
+            .map((rule) => ({
+              ...rule,
+              note: rule.note || null,
+            })),
         };
 
         axios

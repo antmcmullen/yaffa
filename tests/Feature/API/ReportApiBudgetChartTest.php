@@ -161,7 +161,9 @@ class ReportApiBudgetChartTest extends TestCase
 
         $nextMonthEntry = $this->periodEntry($response->json('chartData'), $nextMonth);
         $this->assertNotNull($nextMonthEntry);
-        $this->assertEqualsWithDelta(-40.0, $nextMonthEntry['forecast'], 0.001);
+        // Inflation steps up at each calendar year after start_date, which this range crosses in December and January.
+        $expectedForecast = -40.0 * 1.05 ** ($nextMonth->year - $pastMonth->year);
+        $this->assertEqualsWithDelta($expectedForecast, $nextMonthEntry['forecast'], 0.001);
         $this->assertEqualsWithDelta(5.0, $nextMonthEntry['scheduleBreakdown'][0]['transaction_schedule']['inflation'], 0.001);
 
         // The inactive schedule's 999 amount must never appear anywhere in the response.

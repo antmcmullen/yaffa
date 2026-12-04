@@ -20,6 +20,7 @@ class AuditorSettingsRequest extends FormRequest
 
         return [
             'enabled' => ['required', 'boolean'],
+            'statements_only' => ['sometimes', 'boolean'],
             'paperless_token' => ['nullable', 'string', 'max:255'],
             'clear_token' => ['nullable', 'boolean'],
             'storage_path_id' => $id,
@@ -39,9 +40,9 @@ class AuditorSettingsRequest extends FormRequest
             'proof_document_type_id' => $id,
             'invoice_document_type_id' => $id,
             'order_field_id' => $id,
-            'ward_field_id' => $id,
-            'split_ward_labels' => ['nullable', 'array', 'max:20'],
-            'split_ward_labels.*' => ['string', 'max:64'],
+            'cost_centre_field_id' => $id,
+            'split_cost_centre_labels' => ['nullable', 'array', 'max:20'],
+            'split_cost_centre_labels.*' => ['string', 'max:64'],
             'late_claim_date_field_id' => $id,
             'yaffa_ids_field_name' => ['nullable', 'string', 'max:128'],
             'exemptions' => ['nullable', 'array', 'max:100'],

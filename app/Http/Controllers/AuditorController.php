@@ -58,14 +58,17 @@ class AuditorController extends Controller implements HasMiddleware
         $user = $request->user();
 
         $to = $request->validated('to') ? Carbon::parse($request->validated('to')) : now()->startOfDay();
-        $from = $request->validated('from')
-            ? Carbon::parse($request->validated('from'))
-            : $to->copy()->subMonths(11)->startOfMonth();
+        $from = match (true) {
+            (bool) $request->validated('from') => Carbon::parse($request->validated('from')),
+            $user->financial_year_start !== null => Carbon::parse($user->financialYear($to)->start),
+            default => $to->copy()->subMonths(11)->startOfMonth(),
+        };
 
         $viewData = [
             'client' => $client,
             'from' => $from,
             'to' => $to,
+            'financialYears' => $this->auditorService->financialYears($user),
             'showMatched' => $request->boolean('show_matched'),
             'tolerance' => (int) config('auditor.date_tolerance_days', 7),
             'baseCurrency' => $user->baseCurrency(),
@@ -80,13 +83,22 @@ class AuditorController extends Controller implements HasMiddleware
             return view('reports.auditor', [...$viewData, 'error' => $e->getMessage()]);
         }
 
+        $statements = $this->auditorService->statementChecks($user, $client, $data, $from, $to);
+        $viewData = [
+            ...$viewData,
+            'fetchedAt' => $data['fetched_at'],
+            'statements' => $statements,
+            'statementYears' => $this->auditorService->statementsByFinancialYear($user, $statements),
+        ];
+        if ($client['statements_only']) {
+            return view('reports.auditor', $viewData);
+        }
+
         $spend = $this->auditorService->spendChecks($user, $client, $data, $from, $to);
         $income = $this->auditorService->incomeChecks($user, $client, $data, $from, $to);
 
         return view('reports.auditor', [
             ...$viewData,
-            'fetchedAt' => $data['fetched_at'],
-            'statements' => $this->auditorService->statementChecks($user, $client, $data, $from, $to),
             'proofs' => $this->auditorService->proofChecks($client, $data, $from, $to),
             'spend' => $spend,
             'income' => $income,
@@ -103,6 +115,8 @@ class AuditorController extends Controller implements HasMiddleware
          * @middlewares("web", "auth", "verified")
          */
         $client = $this->clientOrAbort($request);
+        // A statements-only audit does not read the documents a transaction could be linked to.
+        abort_if($client['statements_only'], 404);
         $documentId = (int) $request->validated('paperless_document_id');
 
         try {

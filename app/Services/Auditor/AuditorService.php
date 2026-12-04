@@ -14,6 +14,7 @@ use App\Models\TransactionDetailStandard;
 use App\Models\User;
 use App\Services\Paperless\PaperlessClient;
 use App\Services\Paperless\PaperlessException;
+use App\Support\FinancialYear;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\Carbon;
@@ -27,12 +28,14 @@ use Illuminate\Support\Facades\Cache;
  *
  * - statements: every configured bank account should have, per month, a balance checkpoint in
  *   YAFFA and a bank statement in Paperless (statements found outside the storage path are flagged);
- * - proofs: every artwork proof should have an invoice with the same order number, the same ward
+ * - proofs: every artwork proof should have an invoice with the same order number, the same cost centre
  *   and the same date (a gap within the date tolerance is a warning);
  * - spend: every withdrawal should have a supporting document, either confirmed on the page
  *   (PaperlessDocumentLink) or found by a reference number in the transaction comment that is the
  *   document's order number or appears in its title. Unmatched spend gets suggestions: documents
  *   within the date tolerance whose text contains the amount.
+ *
+ * A user can limit the audit to the statements (AuditorSetting::$statements_only).
  *
  * Each user's Paperless token and mappings are their AuditorSetting (the user's Auditor settings
  * page); the Paperless URL and tolerances are server settings in config/auditor.php.
@@ -47,12 +50,16 @@ class AuditorService
 
     private const MAX_SUGGESTIONS = 3;
 
+    /** How many financial years the page offers as a date range. */
+    private const FINANCIAL_YEARS = 5;
+
     /** How far (days) a statement date and its checkpoint may be apart across a month end. */
     private const STATEMENT_CHECKPOINT_DAYS = 3;
 
     /**
      * The user's auditor client, built from their AuditorSetting, or null when the auditor is off for
-     * them: no Paperless URL on the server, or the setting is disabled, has no token or no storage path.
+     * them: no Paperless URL on the server, or the setting is disabled, has no token or no storage path
+     * (which a statements-only audit can do without).
      *
      * @return array<string, mixed>|null
      */
@@ -64,7 +71,10 @@ class AuditorService
 
         /** @var AuditorSetting|null $setting */
         $setting = $user->relationLoaded('auditorSetting') ? $user->auditorSetting : $user->auditorSetting()->first();
-        if ($setting === null || ! $setting->enabled || ! $setting->hasToken() || $setting->storage_path_id === null) {
+        if ($setting === null || ! $setting->enabled || ! $setting->hasToken()) {
+            return null;
+        }
+        if ($setting->storage_path_id === null && ! $setting->statements_only) {
             return null;
         }
 
@@ -100,6 +110,7 @@ class AuditorService
             'exemptions' => $exemptions,
             'name' => $user->name,
             'token' => $setting->paperless_token,
+            'statements_only' => $setting->statements_only,
             'storage_path_id' => $setting->storage_path_id,
             'late_claim_date_field_id' => $setting->late_claim_date_field_id,
             'yaffa_ids_field_name' => $setting->yaffa_ids_field_name ?: AuditorSetting::DEFAULT_YAFFA_IDS_FIELD_NAME,
@@ -114,8 +125,8 @@ class AuditorService
                 'proof_document_type_id' => $setting->proof_document_type_id,
                 'invoice_document_type_id' => $setting->invoice_document_type_id,
                 'order_field_id' => $setting->order_field_id,
-                'ward_field_id' => $setting->ward_field_id,
-                'split_ward_labels' => $setting->split_ward_labels ?: AuditorSetting::DEFAULT_SPLIT_WARD_LABELS,
+                'cost_centre_field_id' => $setting->cost_centre_field_id,
+                'split_cost_centre_labels' => $setting->split_cost_centre_labels ?: AuditorSetting::DEFAULT_SPLIT_COST_CENTRE_LABELS,
             ],
         ];
     }
@@ -154,7 +165,9 @@ class AuditorService
             }
 
             return [
-                'documents' => $paperless->documents(['storage_path__id' => $client['storage_path_id']], withContent: true),
+                'documents' => $client['statements_only']
+                    ? []
+                    : $paperless->documents(['storage_path__id' => $client['storage_path_id']], withContent: true),
                 // Statements are fetched from every storage path, so misfiled ones can be pointed out.
                 'statements' => $statementType === null ? [] : $paperless->documents(['document_type__id' => $statementType]),
                 'fields' => $fields,
@@ -219,7 +232,7 @@ class AuditorService
         if ($accountMap === [] || $config['document_type_id'] === null) {
             return [];
         }
-        $months = $this->months($from, $to);
+        $months = $this->months($user, $from, $to);
 
         $accounts = AccountEntity::query()
             ->where('user_id', $user->id)
@@ -263,7 +276,7 @@ class AuditorService
                 'title' => $document['title'],
                 'date' => $date,
                 'url' => $this->documentUrl($document['id']),
-                'misfiled' => $document['storage_path'] !== (int) $client['storage_path_id'],
+                'misfiled' => $client['storage_path_id'] !== null && $document['storage_path'] !== $client['storage_path_id'],
                 'closing_balance' => $closingBalance,
             ];
         }
@@ -304,6 +317,42 @@ class AuditorService
     }
 
     /**
+     * The statement checks grouped by the user's financial year, newest year and month first.
+     *
+     * @param  list<array<string, mixed>>  $rows  from statementChecks()
+     * @return list<array{year: FinancialYear, problems: int, months: array<string, list<array<string, mixed>>>}>
+     */
+    public function statementsByFinancialYear(User $user, array $rows): array
+    {
+        $years = [];
+        foreach (collect($rows)->groupBy('month')->sortKeysDesc() as $month => $monthRows) {
+            $year = $this->financialYearOfMonth($user, (string) $month);
+            $key = $year->start->toDateString();
+            $years[$key] ??= ['year' => $year, 'problems' => 0, 'months' => []];
+            $years[$key]['problems'] += $monthRows->where('level', '!=', self::LEVEL_OK)->count();
+            $years[$key]['months'][$month] = $monthRows->all();
+        }
+
+        return array_values($years);
+    }
+
+    /**
+     * The financial years to choose from: the current one and up to four earlier ones, back to the
+     * user's start date. Newest first.
+     *
+     * @return list<FinancialYear>
+     */
+    public function financialYears(User $user): array
+    {
+        $years = [$user->financialYear()];
+        while (count($years) < self::FINANCIAL_YEARS && end($years)->start->gt($user->start_date)) {
+            $years[] = end($years)->previous();
+        }
+
+        return $years;
+    }
+
+    /**
      * Artwork proofs dated in the range, each with its best-matching invoice and any issues;
      * plus invoices in the range whose order number has no proof.
      *
@@ -318,12 +367,12 @@ class AuditorService
             return ['proofs' => [], 'invoices_without_proof' => []];
         }
         $tolerance = (int) config('auditor.date_tolerance_days', 7);
-        $wardOptions = $data['fields'][$config['ward_field_id']]['options'] ?? [];
-        $splitWards = array_map(fn (string $label) => mb_strtoupper(mb_trim($label)), $config['split_ward_labels'] ?? ['SPLIT']);
+        $costCentreOptions = $data['fields'][$config['cost_centre_field_id']]['options'] ?? [];
+        $splitCostCentres = array_map(fn (string $label) => mb_strtoupper(mb_trim($label)), $config['split_cost_centre_labels'] ?? ['SPLIT']);
 
-        $describe = function (array $document) use ($config, $wardOptions): array {
+        $describe = function (array $document) use ($config, $costCentreOptions): array {
             $order = $document['custom_fields'][$config['order_field_id']] ?? null;
-            $ward = $document['custom_fields'][$config['ward_field_id']] ?? null;
+            $costCentre = $document['custom_fields'][$config['cost_centre_field_id']] ?? null;
 
             return [
                 'id' => $document['id'],
@@ -331,7 +380,7 @@ class AuditorService
                 'date' => $document['created'],
                 'url' => $this->documentUrl($document['id']),
                 'order' => $order === null || $order === '' ? null : (int) $order,
-                'ward' => $ward === null ? null : ($wardOptions[(string) $ward] ?? (string) $ward),
+                'cost_centre' => $costCentre === null ? null : ($costCentreOptions[(string) $costCentre] ?? (string) $costCentre),
             ];
         };
 
@@ -367,27 +416,27 @@ class AuditorService
                 if ($candidates === []) {
                     $issues[] = ['code' => 'no_invoice', 'level' => self::LEVEL_DANGER];
                 } else {
-                    // Best invoice: same ward, then a split invoice, then any other; then the closest date.
-                    $wardRank = fn (array $invoice) => match (true) {
-                        $this->sameWard($invoice, $proof) => 0,
-                        $this->isSplitWard($invoice, $splitWards) => 1,
+                    // Best invoice: same cost centre, then a split invoice, then any other; then the closest date.
+                    $costCentreRank = fn (array $invoice) => match (true) {
+                        $this->sameCostCentre($invoice, $proof) => 0,
+                        $this->isSplitCostCentre($invoice, $splitCostCentres) => 1,
                         default => 2,
                     };
-                    usort($candidates, fn (array $a, array $b) => [$wardRank($a), $this->dayGap($a['date'], $proof['date'])]
-                        <=> [$wardRank($b), $this->dayGap($b['date'], $proof['date'])]);
+                    usort($candidates, fn (array $a, array $b) => [$costCentreRank($a), $this->dayGap($a['date'], $proof['date'])]
+                        <=> [$costCentreRank($b), $this->dayGap($b['date'], $proof['date'])]);
                     $invoice = $candidates[0];
                     $invoice['gap_days'] = $this->dayGap($invoice['date'], $proof['date']);
-                    $invoice['split'] = $this->isSplitWard($invoice, $splitWards);
+                    $invoice['split'] = $this->isSplitCostCentre($invoice, $splitCostCentres);
 
-                    if ($proof['ward'] === null) {
-                        $issues[] = ['code' => 'ward_missing', 'level' => self::LEVEL_WARNING];
+                    if ($proof['cost_centre'] === null) {
+                        $issues[] = ['code' => 'cost_centre_missing', 'level' => self::LEVEL_WARNING];
                     } elseif ($invoice['split']) {
-                        // One invoice for several wards: each proof carries its own ward, so any ward is fine.
-                        $issues[] = ['code' => 'ward_split', 'level' => self::LEVEL_OK];
-                    } elseif ($invoice['ward'] === null) {
-                        $issues[] = ['code' => 'ward_missing', 'level' => self::LEVEL_WARNING];
-                    } elseif (! $this->sameWard($invoice, $proof)) {
-                        $issues[] = ['code' => 'ward_mismatch', 'level' => self::LEVEL_DANGER];
+                        // One invoice for several cost centres: each proof carries its own cost centre, so any cost centre is fine.
+                        $issues[] = ['code' => 'cost_centre_split', 'level' => self::LEVEL_OK];
+                    } elseif ($invoice['cost_centre'] === null) {
+                        $issues[] = ['code' => 'cost_centre_missing', 'level' => self::LEVEL_WARNING];
+                    } elseif (! $this->sameCostCentre($invoice, $proof)) {
+                        $issues[] = ['code' => 'cost_centre_mismatch', 'level' => self::LEVEL_DANGER];
                     }
 
                     if ($invoice['gap_days'] > $tolerance) {
@@ -992,20 +1041,20 @@ class AuditorService
      * @param  array<string, mixed>  $a
      * @param  array<string, mixed>  $b
      */
-    private function sameWard(array $a, array $b): bool
+    private function sameCostCentre(array $a, array $b): bool
     {
-        return $a['ward'] !== null && $b['ward'] !== null && strcasecmp(mb_trim($a['ward']), mb_trim($b['ward'])) === 0;
+        return $a['cost_centre'] !== null && $b['cost_centre'] !== null && strcasecmp(mb_trim($a['cost_centre']), mb_trim($b['cost_centre'])) === 0;
     }
 
     /**
-     * Whether an invoice's ward is one of the "split" labels (one invoice covering several wards).
+     * Whether an invoice's cost centre is one of the "split" labels (one invoice covering several cost centres).
      *
      * @param  array<string, mixed>  $invoice
-     * @param  list<string>  $splitWards  upper-case labels
+     * @param  list<string>  $splitCostCentres  upper-case labels
      */
-    private function isSplitWard(array $invoice, array $splitWards): bool
+    private function isSplitCostCentre(array $invoice, array $splitCostCentres): bool
     {
-        return $invoice['ward'] !== null && in_array(mb_strtoupper(mb_trim($invoice['ward'])), $splitWards, true);
+        return $invoice['cost_centre'] !== null && in_array(mb_strtoupper(mb_trim($invoice['cost_centre'])), $splitCostCentres, true);
     }
 
     private function dayGap(string $a, string $b): int
@@ -1023,13 +1072,28 @@ class AuditorService
     }
 
     /**
+     * The financial year a calendar month is listed under. The month in which a year starts is that
+     * year's first month, so a year from 6 April lists April to March.
+     */
+    private function financialYearOfMonth(User $user, string $month): FinancialYear
+    {
+        return $user->financialYear(Carbon::parse("{$month}-01")->endOfMonth());
+    }
+
+    /**
+     * The months of a date range. The last one is left out when the range ends before that month's
+     * financial year starts: a year to 5 April ends with March.
+     *
      * @return list<string> months as Y-m
      */
-    private function months(Carbon $from, Carbon $to): array
+    private function months(User $user, Carbon $from, Carbon $to): array
     {
         $months = [];
         foreach (CarbonPeriod::create($from->copy()->startOfMonth(), '1 month', $to->copy()->startOfMonth()) as $month) {
             $months[] = $month->format('Y-m');
+        }
+        if (count($months) > 1 && $this->financialYearOfMonth($user, end($months))->start->gt($to)) {
+            array_pop($months);
         }
 
         return $months;

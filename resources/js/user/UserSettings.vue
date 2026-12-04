@@ -135,6 +135,35 @@
           </div>
         </div>
         <div class="row">
+          <label for="financial_year_start" class="col-form-label col-sm-3">
+            {{ __('Next financial year starts on') }}
+          </label>
+          <div class="col-sm-9">
+            <div class="input-group">
+              <input
+                id="financial_year_start"
+                v-model="financialYearStartInput"
+                type="date"
+                class="form-control"
+                name="financial_year_start"
+              />
+              <span
+                class="input-group-text btn btn-outline-input-info"
+                data-coreui-toggle="tooltip"
+                data-coreui-placement="top"
+                :title="
+                  __(
+                    'Every financial year starts on this day and month, e.g. 6 April or 1 January. Used by the financial year date ranges and the auditor. Leave empty to use calendar years.',
+                  )
+                "
+              >
+                <i class="fa fa-info-circle"></i>
+              </span>
+            </div>
+            <HasError field="financial_year_start" :form="form" />
+          </div>
+        </div>
+        <div class="row">
           <label
             for="account_details_date_range"
             class="col-form-label col-sm-3"
@@ -331,6 +360,8 @@
         locale: window.YAFFA.userSettings.locale,
         end_date: window.YAFFA.userSettings.end_date,
         start_date: window.YAFFA.userSettings.start_date,
+        financial_year_start:
+          window.YAFFA.userSettings.financial_year_start || null,
         account_details_date_range:
           window.YAFFA.userSettings.account_details_date_range || 'none',
         auto_merge_standard_transaction_items:
@@ -357,6 +388,14 @@
         },
         set(value) {
           this.form.recharge_backstop_date = value || null;
+        },
+      },
+      financialYearStartInput: {
+        get() {
+          return this.form.financial_year_start || '';
+        },
+        set(value) {
+          this.form.financial_year_start = value || null;
         },
       },
       endDateInput: {
@@ -388,6 +427,11 @@
               window.YAFFA.userSettings.start_date =
                 response.data.data.start_date;
               window.YAFFA.userSettings.end_date = response.data.data.end_date;
+              // The server answers with the next start, also when a past year's was entered
+              window.YAFFA.userSettings.financial_year_start =
+                response.data.data.financial_year_start;
+              this.form.financial_year_start =
+                response.data.data.financial_year_start;
               window.YAFFA.userSettings.account_details_date_range =
                 response.data.data.account_details_date_range;
               window.YAFFA.userSettings.auto_merge_standard_transaction_items =

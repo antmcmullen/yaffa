@@ -1,3 +1,9 @@
+import { financialYear } from './financialYear.js';
+
+// The user's financial year that is `offset` years from the one containing the date
+const userFinancialYear = (date, offset = 0) =>
+  financialYear(date, window.YAFFA?.userSettings?.financial_year_start, offset);
+
 const presetCalculators = {
   thisMonth: (date) => ({
     start: new Date(date.getFullYear(), date.getMonth(), 1),
@@ -29,6 +35,12 @@ const presetCalculators = {
     start: new Date(date.getFullYear(), 0, 1),
     end: date,
   }),
+  thisFinancialYear: (date) => userFinancialYear(date),
+  thisFinancialYearToDate: (date) => ({
+    start: userFinancialYear(date).start,
+    end: date,
+  }),
+  previousFinancialYear: (date) => userFinancialYear(date, -1),
   yesterday: (date) => ({
     start: new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1),
     end: new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1),

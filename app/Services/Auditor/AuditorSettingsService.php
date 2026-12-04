@@ -36,6 +36,7 @@ class AuditorSettingsService
             'queue' => (string) config('auditor.queue', 'auditor'),
             'settings' => [
                 'enabled' => (bool) $setting->enabled,
+                'statements_only' => (bool) $setting->statements_only,
                 'has_token' => $setting->hasToken(),
                 'storage_path_id' => $setting->storage_path_id,
                 'statement_document_type_id' => $setting->statement_document_type_id,
@@ -46,8 +47,8 @@ class AuditorSettingsService
                 'proof_document_type_id' => $setting->proof_document_type_id,
                 'invoice_document_type_id' => $setting->invoice_document_type_id,
                 'order_field_id' => $setting->order_field_id,
-                'ward_field_id' => $setting->ward_field_id,
-                'split_ward_labels' => $setting->split_ward_labels ?? AuditorSetting::DEFAULT_SPLIT_WARD_LABELS,
+                'cost_centre_field_id' => $setting->cost_centre_field_id,
+                'split_cost_centre_labels' => $setting->split_cost_centre_labels ?? AuditorSetting::DEFAULT_SPLIT_COST_CENTRE_LABELS,
                 'late_claim_date_field_id' => $setting->late_claim_date_field_id,
                 'yaffa_ids_field_name' => $setting->yaffa_ids_field_name ?? AuditorSetting::DEFAULT_YAFFA_IDS_FIELD_NAME,
                 'exemptions' => $setting->exemptions ?? [],
@@ -95,9 +96,9 @@ class AuditorSettingsService
             'label' => mb_trim((string) $row['label']),
             'account_entity_id' => (int) $row['account_entity_id'],
         ], $validated['statement_accounts'] ?? []));
-        $validated['split_ward_labels'] = array_values(array_filter(array_map(
+        $validated['split_cost_centre_labels'] = array_values(array_filter(array_map(
             fn ($label) => mb_trim((string) $label),
-            $validated['split_ward_labels'] ?? [],
+            $validated['split_cost_centre_labels'] ?? [],
         )));
 
         $validated['exemptions'] = array_values(array_map(fn (array $rule) => [

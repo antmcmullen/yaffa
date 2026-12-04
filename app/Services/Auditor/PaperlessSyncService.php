@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\Cache;
  *   month has a checkpoint, and its closing balance, when set, equals one). Its YAFFA field is left
  *   alone, and a matched statement filed in another storage path only loses the Inbox tag.
  *
+ * A statements-only audit does not know which documents support which transactions, so it only does the
+ * last part and leaves every YAFFA field as it is.
+ *
  * Nothing else on a document is changed. plan() only reads; apply() writes with bulk edits.
  */
 class PaperlessSyncService
@@ -47,6 +50,16 @@ class PaperlessSyncService
         }
 
         return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $client
+     * @param  array<string, mixed>  $data
+     */
+    private function requiredFieldId(array $client, array $data): int
+    {
+        return $this->fieldId($client, $data)
+            ?? throw new PaperlessException("The Paperless custom field \"{$client['yaffa_ids_field_name']}\" does not exist.");
     }
 
     /**
@@ -137,12 +150,10 @@ class PaperlessSyncService
      */
     public function plan(User $user, array $client, array $data, ?array $onlyDocumentIds = null): array
     {
-        $fieldId = $this->fieldId($client, $data);
-        if ($fieldId === null) {
-            throw new PaperlessException("The Paperless custom field \"{$client['yaffa_ids_field_name']}\" does not exist.");
-        }
+        $statementsOnly = $client['statements_only'];
+        $fieldId = $statementsOnly ? null : $this->requiredFieldId($client, $data);
         $inboxTags = $this->inboxTagIds($data);
-        $supported = $this->supportedTransactions($user, $client, $data);
+        $supported = $statementsOnly ? [] : $this->supportedTransactions($user, $client, $data);
         $matchedStatements = $this->matchedStatementIds($user, $client, $data);
 
         // The storage path's documents, plus matched statements filed elsewhere.
@@ -162,13 +173,14 @@ class PaperlessSyncService
                 continue;
             }
 
-            $current = $document['custom_fields'][$fieldId] ?? null;
+            $current = $fieldId === null ? null : ($document['custom_fields'][$fieldId] ?? null);
             $current = $current === null || $current === '' ? null : (string) $current;
             $isStatement = isset($matchedStatements[$document['id']]);
-            $inStoragePath = $document['storage_path'] === (int) $client['storage_path_id'];
+            $inStoragePath = $document['storage_path'] === $client['storage_path_id'];
 
-            // Outside the storage path only the Inbox tag of a matched statement is touched.
-            $desired = ! $inStoragePath
+            // Outside the storage path, or in a statements-only audit, only the Inbox tag of a matched
+            // statement is touched.
+            $desired = $statementsOnly || ! $inStoragePath
                 ? $current
                 : (isset($supported[$document['id']]) ? implode(',', $supported[$document['id']]) : null);
             $removeInbox = isset($supported[$document['id']]) || $isStatement
@@ -205,10 +217,7 @@ class PaperlessSyncService
      */
     public function apply(array $client, array $data, array $changes, ?callable $progress = null): int
     {
-        $fieldId = $this->fieldId($client, $data);
-        if ($fieldId === null) {
-            throw new PaperlessException("The Paperless custom field \"{$client['yaffa_ids_field_name']}\" does not exist.");
-        }
+        $fieldId = $client['statements_only'] ? null : $this->requiredFieldId($client, $data);
         $paperless = $this->auditorService->paperlessClient($client);
 
         $setByValue = [];

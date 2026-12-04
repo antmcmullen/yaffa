@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\FinancialYear;
+use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -39,6 +41,7 @@ use Spatie\Onboard\Concerns\Onboardable;
  * @property string $locale
  * @property Carbon $start_date
  * @property Carbon $end_date
+ * @property Carbon|null $financial_year_start  only the day and month count; null is the calendar year
  * @property string $account_details_date_range
  * @property bool $auto_merge_standard_transaction_items
  * @property bool $recharge_tags_enabled
@@ -107,7 +110,7 @@ use Spatie\Onboard\Concerns\Onboardable;
  * @method static Builder<static>|User whereAccountDetailsDateRange($value)
  * @mixin \Eloquent
  */
-#[Fillable('name', 'email', 'password', 'language', 'locale', 'start_date', 'end_date', 'account_details_date_range', 'auto_merge_standard_transaction_items', 'recharge_tags_enabled', 'recharge_backstop_date')]
+#[Fillable('name', 'email', 'password', 'language', 'locale', 'start_date', 'end_date', 'financial_year_start', 'account_details_date_range', 'auto_merge_standard_transaction_items', 'recharge_tags_enabled', 'recharge_backstop_date')]
 #[Hidden('password', 'remember_token')]
 class User extends Authenticatable implements MustVerifyEmail, Onboardable, TwoFactorAuthenticatable
 {
@@ -129,10 +132,29 @@ class User extends Authenticatable implements MustVerifyEmail, Onboardable, TwoF
             'email_verified_at' => 'datetime',
             'start_date' => 'datetime',
             'end_date' => 'datetime',
+            'financial_year_start' => 'date',
             'auto_merge_standard_transaction_items' => 'boolean',
             'recharge_tags_enabled' => 'boolean',
             'recharge_backstop_date' => 'date',
         ];
+    }
+
+    /**
+     * The user's financial year that contains a date (today by default).
+     */
+    public function financialYear(?CarbonInterface $date = null): FinancialYear
+    {
+        return FinancialYear::containing($date ?? now(), $this->financial_year_start);
+    }
+
+    /**
+     * The next day (after today) a financial year starts on, or null when the user has not set one.
+     */
+    public function nextFinancialYearStart(): ?string
+    {
+        return $this->financial_year_start === null
+            ? null
+            : $this->financialYear()->next()->start->toDateString();
     }
 
     public function accountGroups(): HasMany

@@ -45,8 +45,8 @@ function auditorSettingsPayload(array $overrides = []): array
         'proof_document_type_id' => null,
         'invoice_document_type_id' => null,
         'order_field_id' => null,
-        'ward_field_id' => null,
-        'split_ward_labels' => ['SPLIT'],
+        'cost_centre_field_id' => null,
+        'split_cost_centre_labels' => ['SPLIT'],
         'late_claim_date_field_id' => 1,
         'yaffa_ids_field_name' => 'YAFFA Transactions',
         ...$overrides,
@@ -138,6 +138,24 @@ it('does not apply the auditor when it is disabled or has no storage path', func
     $this->actingAs($user)->putJson(route('api.v1.auditor.settings.update'), auditorSettingsPayload(['storage_path_id' => null]))->assertOk();
     expect(app(AuditorService::class)->clientFor($user->fresh()))->toBeNull();
 
+});
+
+it('needs no storage path when only bank statements are checked', function () {
+    [$user] = auditorSettingsUser();
+
+    $this->actingAs($user)
+        ->putJson(route('api.v1.auditor.settings.update'), auditorSettingsPayload(['statements_only' => true, 'storage_path_id' => null]))
+        ->assertOk()
+        ->assertJsonPath('settings.statements_only', true);
+    expect(app(AuditorService::class)->clientFor($user->fresh())['statements_only'])->toBeTrue();
+
+    // the other checks' settings are kept for switching back
+    $this->actingAs($user)
+        ->putJson(route('api.v1.auditor.settings.update'), auditorSettingsPayload(['statements_only' => false, 'cost_centre_field_id' => 6]))
+        ->assertOk()
+        ->assertJsonPath('settings.statements_only', false)
+        ->assertJsonPath('settings.cost_centre_field_id', 6)
+        ->assertJsonPath('settings.split_cost_centre_labels', ['SPLIT']);
 });
 
 it('has no Auditor page without a storage path', function () {
