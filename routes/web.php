@@ -175,6 +175,7 @@ Route::get('/user/ai-settings', [UserController::class, 'aiSettings'])->name('us
 Route::get('/user/investment-provider-settings', [UserController::class, 'investmentProviderSettings'])
     ->name('user.investment-provider-settings');
 Route::get('/user/auditor-settings', [UserController::class, 'auditorSettings'])->name('user.auditor-settings');
+Route::get('/user/sumup-settings', [UserController::class, 'sumUpSettings'])->name('user.sumup-settings');
 Route::get('/user/maintenance', [UserController::class, 'maintenance'])->name('user.maintenance');
 
 /*******************

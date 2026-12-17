@@ -86,6 +86,10 @@
                             <i class="fa-solid fa-clipboard-check me-2"></i>
                             {{ __('Auditor settings') }}
                         </a>
+                        <a class="dropdown-item" href="{{ route('user.sumup-settings') }}">
+                            <i class="fa-solid fa-credit-card me-2"></i>
+                            {{ __('SumUp import') }}
+                        </a>
                         <div class="dropdown-divider"></div>
                         <a class="dropdown-item" href="{{ route('user.maintenance') }}">
                             <i class="fa-solid fa-wrench me-2"></i>

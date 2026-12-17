@@ -8,4 +8,9 @@ return [
         'endpoint' => env('MAILGUN_ENDPOINT', 'api.mailgun.net'),
     ],
 
+    // SumUp import: the time zone that splits SumUp sales into days (and so their dates and daily fees)
+    'sumup' => [
+        'timezone' => env('SUMUP_TIMEZONE', 'Europe/London'),
+    ],
+
 ];
