@@ -276,6 +276,14 @@ class User extends Authenticatable implements MustVerifyEmail, Onboardable, TwoF
     }
 
     /**
+     * @return HasOne<SumUpConnection, $this>
+     */
+    public function sumUpConnection(): HasOne
+    {
+        return $this->hasOne(SumUpConnection::class);
+    }
+
+    /**
      * @return HasMany<GoogleDriveConfig, $this>
      */
     public function googleDriveConfigs(): HasMany

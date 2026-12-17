@@ -333,6 +333,11 @@ Breadcrumbs::for('user.auditor-settings', function (BreadcrumbTrail $trail) {
     $trail->push(__('User'));
     $trail->push(__('Auditor settings'), route('user.auditor-settings'));
 });
+Breadcrumbs::for('user.sumup-settings', function (BreadcrumbTrail $trail) {
+    $trail->parent('home');
+    $trail->push(__('User'));
+    $trail->push(__('SumUp import'), route('user.sumup-settings'));
+});
 Breadcrumbs::for('user.maintenance', function (BreadcrumbTrail $trail) {
     $trail->parent('home');
     $trail->push(__('User'));

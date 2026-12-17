@@ -10,6 +10,7 @@ use App\Console\Commands\MergeStandardTransactionItems;
 use App\Console\Commands\ProcessAiDocuments;
 use App\Console\Commands\RecalculatePayeeProfiles;
 use App\Console\Commands\RecordScheduledTransactions;
+use App\Console\Commands\ImportSumUp;
 use App\Jobs\GoogleDriveMonitorJob;
 use Illuminate\Support\Facades\Schedule;
 
@@ -58,6 +59,9 @@ if (config('yaffa.runs_scheduler')) {
 
     // Documents that waited too long for their receipt go to review
     Schedule::command(ExpireAiDocumentItemization::class)->dailyAt('03:45');
+
+    // SumUp card sales, refunds and fees of the days before, for every enabled SumUp connection
+    Schedule::command(ImportSumUp::class)->dailyAt('06:30')->withoutOverlapping();
 
     // Safety net for payee profiles: covers the paths that fire no transaction event (schedule recording, reconcile)
     Schedule::command(RecalculatePayeeProfiles::class)->dailyAt('02:30');

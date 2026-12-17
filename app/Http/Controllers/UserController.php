@@ -78,6 +78,17 @@ class UserController extends Controller
         return view('user.auditor-settings');
     }
 
+    public function sumUpSettings(): View
+    {
+        /**
+         * @get("/user/sumup-settings")
+         * @name("user.sumup-settings")
+         * @middlewares("web", "auth", "verified")
+         */
+
+        return view('user.sumup-settings');
+    }
+
     public function investmentProviderSettings(): View
     {
         /**

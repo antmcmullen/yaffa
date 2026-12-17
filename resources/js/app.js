@@ -79,6 +79,7 @@ const routeMap = new Map([
   ['user.ai-settings', 'user/settings'],
   ['user.investment-provider-settings', 'user/settings'],
   ['user.auditor-settings', 'user/settings'],
+  ['user.sumup-settings', 'user/settings'],
   ['user.maintenance', 'user/maintenance'],
 ]);
 

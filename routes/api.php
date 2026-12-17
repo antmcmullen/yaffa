@@ -34,6 +34,7 @@ use App\Http\Controllers\API\ReferenceDataApiController;
 use App\Http\Controllers\API\PortfolioValuationApiController;
 use App\Http\Controllers\API\ReportApiController;
 use App\Http\Controllers\API\SummaryApiController;
+use App\Http\Controllers\API\SumUpSettingsApiController;
 use App\Http\Controllers\API\TagApiController;
 use App\Http\Controllers\API\TransactionApiController;
 use App\Http\Controllers\API\TransactionOriginApiController;
@@ -122,6 +123,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->name('auditor.settings.update');
     Route::post('/auditor/settings/test', [AuditorSettingsApiController::class, 'test'])
         ->name('auditor.settings.test');
+
+    // SumUp import settings endpoints
+    Route::get('/sumup/settings', [SumUpSettingsApiController::class, 'show'])
+        ->name('sumup.settings.show');
+    Route::put('/sumup/settings', [SumUpSettingsApiController::class, 'update'])
+        ->name('sumup.settings.update');
+    Route::post('/sumup/settings/test', [SumUpSettingsApiController::class, 'test'])
+        ->name('sumup.settings.test');
+    Route::post('/sumup/import', [SumUpSettingsApiController::class, 'import'])
+        ->name('sumup.import');
 
     // GoogleDriveConfig endpoints
     Route::get('/google-drive/config', [GoogleDriveConfigApiController::class, 'show'])
